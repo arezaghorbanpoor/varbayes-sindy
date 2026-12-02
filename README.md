@@ -11,7 +11,7 @@ SINDy VI identifies sparse ordinary differential equations from a library of can
 - Pass joint coefficient draws through the learned ODE to examine how coefficient uncertainty affects forecasts.
 - Compare standard VI, collapsed VI, marginal Hamiltonian Monte Carlo, and sequentially thresholded least squares (STLSQ) on matched Lorenz data. The release includes clean and noisy cases and a residual-floor sensitivity check. [Verification report](docs/verification.md)
 
-These experiments evaluate a derivative-regression likelihood conditional on the chosen feature matrix. The same measurement error can affect both the feature matrix and estimated derivatives. The wake example provides an interface for reduced coordinates and has been tested on analytic transients. [Experiment guide](docs/experiments.md)
+These experiments evaluate a derivative-regression likelihood conditional on the chosen feature matrix. The same measurement error can affect both the feature matrix and estimated derivatives. [Experiment guide](docs/experiments.md)
 
 ## Install and run
 
@@ -32,7 +32,7 @@ To run the IDE example, open the repository root in your editor, select the proj
 | Location | Contents |
 |---|---|
 | [sindy_vi](sindy_vi/) | Optimizer, priors and guides, regression preprocessing, trajectory integration, diagnostics and the independent Student-t posterior reference |
-| [sindy_vi/examples](sindy_vi/examples/) | Six synthetic ODEs, shared experiment setup and a two-mode cylinder-wake POD data interface |
+| [sindy_vi/examples](sindy_vi/examples/) | Six synthetic ODEs and shared experiment setup |
 | [sindy_vi/benchmarks](sindy_vi/benchmarks/) | Paired LV/Lorenz runs, Lorenz VI–HMC comparison, prior/guide sweeps, calibration and scaling studies |
 | [notebooks](notebooks/) | Executable Lotka–Volterra walkthrough |
 | [tests](tests/) | Optimizer contracts, independent numerical identities, regression and entry-point checks |
@@ -86,4 +86,4 @@ Cite the version you used and include the method or benchmark papers relevant to
 
 The project-wide license for the original SINDy VI contributions is pending review. The PySINDy copyright and MIT notice are supplied with the software attribution. [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-The data-flow guide follows an LV run through the implementation. The experiment guide documents reproducible commands and the cylinder-wake input format. [Data-flow reference](docs/data_flow.md) · [Experiments](docs/experiments.md)
+The data-flow guide follows an LV run through the implementation. The experiment guide documents reproducible commands. [Data-flow reference](docs/data_flow.md) · [Experiments](docs/experiments.md)

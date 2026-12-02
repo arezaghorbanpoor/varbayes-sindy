@@ -3,9 +3,7 @@ import contextlib
 import io
 import json
 import sys
-import tempfile
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
@@ -20,7 +18,6 @@ from sindy_vi.numerics import scale_feature_columns
 from sindy_vi.preprocessing import weak_regression, smooth_training_states
 from sindy_vi.prediction import integrate_coefficient_draws
 from sindy_vi.benchmarks import benchmark
-from sindy_vi.examples.cylinder_wake import run as run_wake
 
 
 class ReleaseTests(unittest.TestCase):
@@ -143,17 +140,3 @@ class ReleaseTests(unittest.TestCase):
                                             y*10, [0,.1], [10.])
         np.testing.assert_array_equal(original["support"], [[True, False]])
         np.testing.assert_array_equal(converted["support"], original["support"])
-
-    def test_wake_transients_known_normal_form(self):
-        t = np.linspace(0, 8, 401)
-        def path(r0):
-            radius = 1/np.sqrt(1+(r0**-2-1)*np.exp(-2*t))
-            return radius[:,None] * np.column_stack((np.cos(2*t),np.sin(2*t)))
-        with tempfile.TemporaryDirectory() as tmp:
-            file = Path(tmp)/"normal_form.npz"
-            np.savez(file, time=t, train=[path(.2),path(1.3)], heldout=[path(.55)],
-                     coordinates="normalized synthesis", provenance="analytic Stuart-Landau trajectory")
-            result = run_wake(file, steps=15, draws=16)
-        self.assertTrue(result["heldout"][0]["completed"])
-        self.assertEqual(result["training_runs"], 2)
-        self.assertGreater(result["intervals"]["stable_cycle_probability"], .5)

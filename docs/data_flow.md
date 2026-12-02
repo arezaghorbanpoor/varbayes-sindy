@@ -6,7 +6,7 @@ This guide follows the v1.0.0 code. Paths are relative to the release root. Run 
 - [Example scripts and shared data preparation](#example-scripts-and-shared-data-preparation)
 - [Optimizer, priors and guides](#optimizer-priors-and-guides)
 - [Prediction, diagnostics and reference posterior](#prediction-diagnostics-and-reference-posterior)
-- [Wake model and benchmark scripts](#wake-model-and-benchmark-scripts)
+- [Benchmark scripts](#benchmark-scripts)
 - [Test scripts, notebook and package entry points](#test-scripts-notebook-and-package-entry-points)
 
 ## Start here with Lotka–Volterra
@@ -395,58 +395,7 @@ flowchart TD
 | `_weighted_quantiles()` | Draws `np.array([0., 1., 2.])` with normalized weights `np.array([0.1, 0.2, 0.7])` give weighted lower, median and upper quantiles via the weighted CDF. |
 | `compare_intervals()` | `compare_intervals(np.array([0., 1., 2.]), np.array([0.2, 1., 1.8]))` reports agreement, both input triplets and the VI-minus-reference distances. Agreement uses the median location and width rules in this helper. |
 
-## Wake model and benchmark scripts
-
-### `examples/cylinder_wake.py`
-
-```mermaid
-flowchart TD
-    A["NPZ · time, train, heldout, coordinates and provenance"] --> B["run · validate and load two-mode trajectories"]
-    B -->|"Training trajectories"| T["terms and numerical differentiation"]
-    T -->|"Four-column design and flattened rates"| F["SBR_VI · collapsed fit"]
-    F -->|"Coefficient draws"| C["cycle_properties"]
-    F -->|"Mean coefficients"| S["score_trajectory"]
-    B -->|"Held-out trajectories"| S
-    C --> R["Result dictionary"]
-    S --> R
-    R -->|"JSON on stdout"| M["main"]
-```
-
-```python
-from pathlib import Path
-from tempfile import TemporaryDirectory
-from sindy_vi.examples import cylinder_wake as wake
-
-wake_t = np.linspace(0, 8, 401)
-
-def synthetic_path(r0):
-    radius = 1 / np.sqrt(1 + (r0**-2 - 1) * np.exp(-2 * wake_t))
-    return radius[:, None] * np.column_stack(
-        (np.cos(2 * wake_t), np.sin(2 * wake_t))
-    )
-
-with TemporaryDirectory() as work:
-    fixture = Path(work) / "wake.npz"
-    np.savez(
-        fixture, time=wake_t,
-        train=np.stack([synthetic_path(0.2), synthetic_path(1.3)]),
-        heldout=np.stack([synthetic_path(0.55)]),
-        coordinates="normalized two-mode coordinates",
-        provenance="analytic Stuart–Landau example",
-    )
-    result = wake.run(fixture, steps=15, draws=16)
-```
-
-| Symbol | Example and output |
-|---|---|
-| `terms()` | `wake.terms(np.array([[1., 0.]]))` gives shape `(1, 2, 4)`. Its columns are the state, its 90-degree rotation, and the two versions multiplied by squared amplitude. |
-| `cycle_properties()` | `wake.cycle_properties(np.array([[1., 2., -1., 0.]]))` describes a stable cycle of radius 1 and frequency `1/π` in cycles per unit time. Coefficient order is `[μ, ω, a, b]`. |
-| `cycle_properties.interval()` | Internally, one supported amplitude `[1.]` yields `[1., 1., 1.]`. An empty set of cycle draws yields `None` for a conditional interval. |
-| `score_trajectory()` | `wake.score_trajectory(wake_t, synthetic_path(0.55), np.array([1., 2., -1., 0.]))` integrates from the held-out initial state and returns completion, late amplitude, frequency and state RMSE. |
-| `score_trajectory.field()` | For state `[1, 0]` and coefficients `[1, 2, -1, 0]`, returns `[0, 2]` to the ODE solver. |
-| `score_trajectory.late_metrics()` | For the late part of a unit-radius circle with angular rate 2, returns amplitude near 1 and frequency near `1/π`. |
-| `run()` | The fixture above has two training trajectories and one held-out trajectory. The returned dictionary includes source identity, fit settings and physical predictions. Use real paired POD time series with consistent coordinates for a wake analysis. |
-| `main()` | `python -m sindy_vi.examples.cylinder_wake wake.npz --steps 15 --draws 16` reads an existing fixture and prints the results as JSON. |
+## Benchmark scripts
 
 ### `benchmarks/benchmark.py`
 
@@ -644,8 +593,6 @@ Run all three with `python -m unittest discover -s tests -v`. To select one scri
 | `test_partial_trajectory_retained.Square` / `transform()` | The local feature-library stand-in sends `[[2.]]` to `[[4.]]`, generating the quadratic field with a unit coefficient. |
 | `test_lv_benchmark_entry()` | Invokes the actual benchmark CLI path with a short budget and verifies all three pinned data controls. |
 | `test_effect_cutoff_invariant_to_feature_and_target_units()` | Rescaling one feature and the target preserves the selected support when the corresponding coefficients and target units are converted. |
-| `test_wake_transients_known_normal_form()` | Saves analytic training and held-out trajectories in a temporary NPZ, fits the wake model and checks forecast completion and stable-cycle probability. |
-| `test_wake_transients_known_normal_form.path()` | Starting amplitudes 0.2 and 1.3 generate training trajectories that approach the unit-radius orbit from below and above. Starting at 0.55 gives the held-out trajectory. |
 
 ### `notebooks/LV_example.ipynb` and `.github/workflows/tests.yml`
 

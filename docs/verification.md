@@ -4,14 +4,13 @@ Tests ran on Windows with Python 3.11.18, PySINDy 2.0.0, Pyro 1.9.1, CPU PyTorch
 
 | Check | Result |
 |---|---|
-| Unit suite | 34 tests passed with zero skips. The suite includes the independent dense Gaussian marginal and numerical gradients for all three collapsible priors. |
+| Unit suite | 33 tests passed with zero skips. The suite includes the independent dense Gaussian marginal and numerical gradients for all three collapsible priors. |
 | Optimizer doctest | Passed. |
 | Conditional stability | Compared both means and the variances of the sum and contrast for duplicate and nearly duplicate columns at four residual SDs, down to 1e-9. |
 | Initialization and scaling | Verified physical automatic-guide locations before the first update, QR on and off, cloned initial guesses, cold starts without least squares, and noninteger constants. |
 | Public workflows | All six synthetic examples ran under both VI backends at a two-step smoke budget. The three LV benchmark cases ran through their CLI. All LV notebook code cells ran in order with the configured 2,000-step fit and the 100-draw rollout. |
 | Forecast failures | A finite-time blow-up test retained the early part of the path and reported the last successful and first missing output times. |
 | Package | Built and installed a 1.0.0 wheel locally, then invoked the installed Lorenz CLI from outside the checkout. |
-| Wake POD interface | Fitted known Stuart–Landau transients and completed the held-out forecast using the same NPZ entry point as external POD data. This is a synthetic interface test. |
 
 ## Matched Lorenz controls
 
@@ -32,4 +31,4 @@ With state noise SD 0.05, an 11-sample smoothing window, data seed 11 and VI see
 
 - The wide-design check used eight rows, 64 features, and two equations. At design condition numbers of 1 and 100, the largest discrepancies from the independent observation-space calculation were below 2e-13 for the conditional mean and 4e-14 for the marginal variance. [Wide-design comparison](../results/scaling/wide.json)
 - Short runs exercised the timing, AutoDelta sweep, and headless trajectory-diagnostic entry points. Timing values depend on the machine and its load.
-- The calibration runner emits posterior ranks and interval inclusion statistics. The experiment guide describes how to repeat those checks across simulated datasets. Wider calibration studies and validation on measured or CFD wake data remain open. [Calibration commands](experiments.md#posterior-calibration-and-observed-trajectories)
+- The calibration runner emits posterior ranks and interval inclusion statistics. The experiment guide describes how to repeat those checks across simulated datasets. Wider calibration studies remain open. [Calibration commands](experiments.md#posterior-calibration-and-observed-trajectories)

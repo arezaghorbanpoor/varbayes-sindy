@@ -66,21 +66,3 @@ Collapsed VI uses a thin SVD of the prior-scaled projected design. This preserve
 The Duffing parameters and pendulum setup use published benchmarks. [DSINDy Duffing parameters](https://arxiv.org/html/2211.05918#S5) · [SINDy-SA pendulum experiment](https://pmc.ncbi.nlm.nih.gov/articles/PMC9424817/#Sec8)
 
 Finite-window state moments describe the evaluated orbit. Increase the observation horizon and use independent initial conditions before drawing attractor-level conclusions.
-
-## Cylinder-wake POD interface
-
-```sh
-python -m sindy_vi.examples.cylinder_wake wake_modes.npz --steps 2000 --draws 1000
-```
-
-Supply a NumPy archive with these keys.
-
-| Key | Shape or type | Meaning |
-|---|---|---|
-| `time` | `(samples,)` | Common increasing sample times in stated units |
-| `train` | `(training_runs, samples, 2)` | Paired POD coefficients from transients and saturated oscillations |
-| `heldout` | `(test_runs, samples, 2)` | Independent trajectories from other starting amplitudes |
-| `coordinates` | Unicode scalar | Two mode identities, common basis, mean subtraction, amplitude normalization and time units |
-| `provenance` | Unicode scalar | Data producer, experimental or simulation conditions and source |
-
-The interface assumes an oscillatory mode pair with a common amplitude normalization and a centered equilibrium. It fits the rotationally equivariant cubic normal form with four coefficients. Each posterior draw yields a growth rate, and draws admitting a cycle yield its saturation amplitude, frequency and radial stability exponent. The result reports the fraction of all draws with a stable cycle. The amplitude, frequency in cycles per time unit, and radial exponent intervals condition on cycle existence. Held-out scores compare the fitted mean trajectory with the reference, using the final quarter of the samples for amplitude and frequency. The supplied automated check uses analytic Stuart–Landau transients. A real wake study requires independently collected or simulated POD time series.
