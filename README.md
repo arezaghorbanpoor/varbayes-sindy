@@ -1,6 +1,6 @@
 # VarBayes-Sindy
 
-[Zenodo archive for v1.0.0](https://doi.org/10.5281/zenodo.24748233)
+[![Zenodo DOI 10.5281/zenodo.24748233](https://zenodo.org/badge/DOI/10.5281/zenodo.24748233.svg)](https://doi.org/10.5281/zenodo.24748233)
 
 Standard and collapsed variational inference for sparse ODE discovery with PySINDy. Given time-series data and a library of candidate terms, the package estimates a joint posterior over the coefficients of an ordinary differential equation (ODE). It provides sparse point estimates for inspecting the discovered equations and joint coefficient draws for propagating uncertainty into trajectories.
 
