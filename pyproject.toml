@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sindy-vi"
+version = "1.0.0"
+description = "Sparse Bayesian derivative regression with standard and collapsed variational inference"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=2,<3", "scipy>=1.13,<2", "scikit-learn>=1.4,<1.8",
+    "pysindy==2.0.0", "torch>=2.2,<3", "pyro-ppl==1.9.1", "matplotlib>=3.8,<4",
+]
+
+[project.optional-dependencies]
+notebook = ["jupyterlab>=4,<5", "ipykernel"]
+
+[tool.setuptools.packages.find]
+include = ["sindy_vi*"]

@@ -1,0 +1,29 @@
+{
+  "tolerance": 0.25,
+  "runs": [
+    {
+      "n": 8,
+      "p": 64,
+      "k": 2,
+      "condition": 1.0,
+      "sigma": 0.1,
+      "experiment": "wide_conditional",
+      "woodbury_mean_seconds": 0.0004966399981640279,
+      "svd_mean_seconds": 0.00037399999564513564,
+      "max_mean_difference": 4.274358644806853e-15,
+      "max_variance_difference": 1.687538997430238e-14
+    },
+    {
+      "n": 8,
+      "p": 64,
+      "k": 2,
+      "condition": 100.0,
+      "sigma": 0.1,
+      "experiment": "wide_conditional",
+      "woodbury_mean_seconds": 0.0004957200028002263,
+      "svd_mean_seconds": 0.0003903200034983456,
+      "max_mean_difference": 1.5853984791647235e-13,
+      "max_variance_difference": 3.552713678800501e-14
+    }
+  ]
+}
