@@ -604,7 +604,7 @@ flowchart TD
     P -->|"100 joint forecast paths"| B["Notebook trajectory bands"]
 ```
 
-The notebook's cells call `run(seed=987, steps=2000, noise=0., exact_derivatives=True, smoothing_window=0, guide="auto", ...)`. Another cell calls `opt.sample_posterior(100, random_state=42)` and feeds the coefficient matrices to `integrate_coefficient_draws()`. The notebook then compares the trajectory quantiles with the clean held-out path. GitHub Actions runs the automated tests and optimizer doctest when that workflow is triggered.
+The notebook's cells call `run(seed=987, steps=2000, noise=0., exact_derivatives=True, smoothing_window=0, guide="auto", ...)`. Another cell calls `opt.sample_posterior(100, random_state=42)` and feeds the coefficient matrices to `integrate_coefficient_draws()`. The notebook uses `forecast_summary()` to report failed integrations and form pointwise quantiles from draws that reach each time. The plot compares these quantiles with the clean held-out path. GitHub Actions runs the automated tests and optimizer doctest when that workflow is triggered.
 
 ### Package entry points and launcher
 

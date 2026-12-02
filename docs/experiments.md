@@ -2,7 +2,7 @@
 
 The research references credit the methods and the published benchmark setups used below. [References](references.md)
 
-Run these commands from the repository root after installing the package. New result files go in `results/runs/` in the commands below. The release results remain at the paths cited in the verification report. JSON records include derivative order, smoothing, seeds, and the scoring and forecast horizons where applicable. [Verification](verification.md)
+Run these commands from the repository root after installing the package. Commands that write files place their outputs under `results/runs/`. The paired LV/Lorenz runner prints JSON to standard output. The release results remain at the paths cited in the verification report. JSON records include derivative order, smoothing, seeds, and the scoring and forecast horizons where applicable. [Verification](verification.md)
 
 ## Matched comparisons
 
@@ -37,7 +37,7 @@ python -m varbayes_sindy.benchmarks.calibration --mode trajectory --methods raw 
 python -m varbayes_sindy.benchmarks.calibration --mode trajectory --design missing --dt .025 --samples 601 --units 10 --output results/runs/missing.json
 ```
 
-Simulation-based calibration (SBC) draws coefficients, residual SD, and observations from the same Student-t regression model used for fitting. It records the rank of each simulated parameter among its posterior draws. Fixed-truth regression assesses repeated-data interval coverage. The LV trajectory study uses three training initial conditions per initial-condition seed and an untouched test orbit. Change `--dt` and `--samples` together to keep the time span fixed. The missing-term condition removes the true interaction from the feature library. The correlated trajectory condition appends a linear combination of two existing columns, creating exact collinearity. Assessment includes held-out derivative RMSE and coverage of the retained physical coefficients. Optimizer replications on identical data are averaged within dataset before averaging coverage across datasets.
+Simulation-based calibration (SBC) draws coefficients, residual SD, and observations from the same Gaussian likelihood with a Student-t coefficient prior used for fitting. It records the rank of each simulated parameter among its posterior draws. Fixed-truth regression assesses repeated-data interval coverage. The LV trajectory study uses three training initial conditions per initial-condition seed and an untouched test orbit. Change `--dt` and `--samples` together to keep the time span fixed. The missing-term condition removes the true interaction from the feature library. The correlated trajectory condition appends a linear combination of two existing columns, creating exact collinearity. Assessment includes held-out derivative RMSE and coverage of the retained physical coefficients. Optimizer replications on identical data are averaged within dataset before averaging coverage across datasets.
 
 The weak form integrates library columns against a compact polynomial test function and transfers the time derivative to that function. Windows have disjoint interiors. Pass a known window residual covariance to `weak_regression` for Cholesky whitening. The default uses area-normalized windows with no covariance whitening. Nonlinear feature errors can depend on the coefficients and are still present in this model.
 

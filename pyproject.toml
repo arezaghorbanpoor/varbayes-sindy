@@ -1,17 +1,22 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "varbayes-sindy"
 version = "1.0.0"
-description = "Sparse Bayesian derivative regression with standard and collapsed variational inference"
+description = "Standard and collapsed variational inference for sparse ODE discovery with PySINDy."
+license-files = ["LICENSES/*.txt", "THIRD_PARTY_NOTICES.md"]
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=2,<3", "scipy>=1.13,<2", "scikit-learn>=1.4,<1.8",
     "pysindy==2.0.0", "torch>=2.2,<3", "pyro-ppl==1.9.1", "matplotlib>=3.8,<4",
 ]
+
+[project.urls]
+Repository = "https://github.com/arezaghorbanpoor/varbayes-sindy"
+Issues = "https://github.com/arezaghorbanpoor/varbayes-sindy/issues"
 
 [project.optional-dependencies]
 notebook = ["jupyterlab>=4,<5", "ipykernel"]
