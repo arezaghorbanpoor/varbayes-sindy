@@ -17,6 +17,7 @@ dependencies = [
 [project.urls]
 Repository = "https://github.com/arezaghorbanpoor/varbayes-sindy"
 Issues = "https://github.com/arezaghorbanpoor/varbayes-sindy/issues"
+"Archived v1.0.0" = "https://doi.org/10.5281/zenodo.24748233"
 
 [project.optional-dependencies]
 notebook = ["jupyterlab>=4,<5", "ipykernel"]

@@ -1,5 +1,7 @@
 # VarBayes-Sindy
 
+[Zenodo archive for v1.0.0](https://doi.org/10.5281/zenodo.24748233)
+
 Standard and collapsed variational inference for sparse ODE discovery with PySINDy. Given time-series data and a library of candidate terms, the package estimates a joint posterior over the coefficients of an ordinary differential equation (ODE). It provides sparse point estimates for inspecting the discovered equations and joint coefficient draws for propagating uncertainty into trajectories.
 
 - **Two inference backends.** Standard variational inference (VI) fits an approximate posterior in Pyro. Collapsed VI integrates out the coefficient block while fitting the scale posterior, then samples coefficients from their conditional Gaussian distribution.
@@ -86,7 +88,7 @@ Run the tests with `python -m unittest discover -s tests -v` and the estimator d
 
 ## Citation
 
-> Ghorbanpoor, Alireza. *VarBayes-Sindy* (version 1.0.0). [GitHub repository](https://github.com/arezaghorbanpoor/varbayes-sindy)
+> Ghorbanpoor, A. (2026). *VarBayes-Sindy* (version 1.0.0). Zenodo. [10.5281/zenodo.24748233](https://doi.org/10.5281/zenodo.24748233)
 
 Cite the version you used and the method or benchmark sources relevant to your experiment. [Citation metadata](CITATION.cff) · [Research references](docs/references.md)
 

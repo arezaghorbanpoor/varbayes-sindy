@@ -6,5 +6,6 @@ authors:
   - family-names: "Ghorbanpoor"
     given-names: "Alireza"
 version: "1.0.0"
+doi: "10.5281/zenodo.24748233"
 abstract: "Standard and collapsed variational inference for sparse Bayesian derivative regression with PySINDy."
 repository-code: "https://github.com/arezaghorbanpoor/varbayes-sindy"
