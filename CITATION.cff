@@ -7,4 +7,4 @@ authors:
     given-names: "Alireza"
 version: "1.0.0"
 abstract: "Standard and collapsed variational inference for sparse Bayesian derivative regression with PySINDy."
-repository-code: "https://github.com/arezaghorbanpoor/sindy-vi"
+repository-code: "https://github.com/arezaghorbanpoor/varbayes-sindy"
