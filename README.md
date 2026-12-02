@@ -1,8 +1,8 @@
-# SINDy VI
+# VarBayes-Sindy
 
 Version 1.0.0 · Private review draft
 
-SINDy VI identifies sparse ordinary differential equations from a library of candidate terms and observed or estimated state derivatives. Standard variational inference (VI) approximates the coefficient and scale posterior in Pyro. Collapsed VI integrates out the coefficients while fitting the scales, then draws coefficients from the conditional Gaussian distribution. Both methods return joint coefficient draws in physical units.
+VarBayes-Sindy identifies sparse ordinary differential equations from a library of candidate terms and observed or estimated state derivatives. Standard variational inference (VI) approximates the coefficient and scale posterior in Pyro. Collapsed VI integrates out the coefficients while fitting the scales, then draws coefficients from the conditional Gaussian distribution. Both methods return joint coefficient draws in physical units.
 
 
 ### What you can reproduce
@@ -19,7 +19,7 @@ The examples were verified with Python 3.11. Run these commands from the release
 
 ```sh
 python -m pip install -e ".[notebook]"
-python -m sindy_vi.examples.ex_LV --collapsed-vi --guide student-t --noise 0 --smoothing-window 0 --exact-derivatives --no-show-posterior-trajectories --show-diagnostics
+python -m varbayes_sindy.examples.ex_LV --collapsed-vi --guide student-t --noise 0 --smoothing-window 0 --exact-derivatives --no-show-posterior-trajectories --show-diagnostics
 python -m unittest discover -s tests -v
 ```
 
@@ -31,9 +31,9 @@ To run the IDE example, open the repository root in your editor, select the proj
 
 | Location | Contents |
 |---|---|
-| [sindy_vi](sindy_vi/) | Optimizer, priors and guides, regression preprocessing, trajectory integration, diagnostics and the independent Student-t posterior reference |
-| [sindy_vi/examples](sindy_vi/examples/) | Six synthetic ODEs and shared experiment setup |
-| [sindy_vi/benchmarks](sindy_vi/benchmarks/) | Paired LV/Lorenz runs, Lorenz VI–HMC comparison, prior/guide sweeps, calibration and scaling studies |
+| [varbayes_sindy](varbayes_sindy/) | Optimizer, priors and guides, regression preprocessing, trajectory integration, diagnostics and the independent Student-t posterior reference |
+| [varbayes_sindy/examples](varbayes_sindy/examples/) | Six synthetic ODEs and shared experiment setup |
+| [varbayes_sindy/benchmarks](varbayes_sindy/benchmarks/) | Paired LV/Lorenz runs, Lorenz VI–HMC comparison, prior/guide sweeps, calibration and scaling studies |
 | [notebooks](notebooks/) | Executable Lotka–Volterra walkthrough |
 | [tests](tests/) | Optimizer contracts, independent numerical identities, regression and entry-point checks |
 | [docs](docs/) | Experiment commands, source and data-flow reference, and release verification |
@@ -41,7 +41,7 @@ To run the IDE example, open the repository root in your editor, select the proj
 
 ## Examples
 
-Run `python -m sindy_vi.examples.ex_Lorenz --help` to see the shared options and `python -m sindy_vi.benchmarks.sweep --defaults` to regenerate this table. The score endpoint belongs to the held-out evaluation grid. The plot endpoint controls how far the posterior trajectories are integrated.
+Run `python -m varbayes_sindy.examples.ex_Lorenz --help` to see the shared options and `python -m varbayes_sindy.benchmarks.sweep --defaults` to regenerate this table. The score endpoint belongs to the held-out evaluation grid. The plot endpoint controls how far the posterior trajectories are integrated.
 
 | Example | Steps | State noise SD | Smoothing window | CLI prior | Score end | Plot end |
 |---|---:|---:|---:|---|---:|---:|
@@ -57,7 +57,7 @@ The example modules use standard VI by default. The LV CLI defaults to a horsesh
 ## Python interface
 
 ```python
-from sindy_vi.examples.ex_Lorenz import run
+from varbayes_sindy.examples.ex_Lorenz import run
 
 model, report, t, observed, heldout = run(
     collapsed_vi=True, data_seed=11, inference_seed=101,
@@ -66,7 +66,7 @@ model, report, t, observed, heldout = run(
 draws = model.optimizer.sample_posterior(200, random_state=17)
 ```
 
-Import `SBR_VI` from `sindy_vi` to fit a feature matrix directly with `SBR_VI(...).fit(Theta, derivatives)`. The matrix has one column per candidate term and the target array has one column per equation. `posterior_mean_coef_` contains the unthresholded mean. `sparse_coef_` contains the thresholded mean, while `debiased_coef_` contains the optional least-squares refit. `beta_samples` retains the joint, unthresholded draws used for coefficient and trajectory uncertainty.
+Import `VarBayesSindy` from `varbayes_sindy` to fit a feature matrix directly with `VarBayesSindy(...).fit(Theta, derivatives)`. The matrix has one column per candidate term and the target array has one column per equation. `posterior_mean_coef_` contains the unthresholded mean. `sparse_coef_` contains the thresholded mean, while `debiased_coef_` contains the optional least-squares refit. `beta_samples` retains the joint, unthresholded draws used for coefficient and trajectory uncertainty.
 
 The likelihood uses a common derivative residual standard deviation (SD). Set positive `residual_scales` to specify fixed equation-relative multipliers. `equation_sigma_samples_` contains the corresponding SD for each draw and equation. To simulate additional state measurement noise during forecast processing, pass `observation_sigma` to `integrate_coefficient_draws()`.
 
@@ -78,12 +78,12 @@ The feature-library formulation comes from Brunton, Proctor, and Kutz's SINDy me
 
 ## Citation
 
-> Ghorbanpoor, Alireza. *SINDy VI* (version 1.0.0) [Software].
+> Ghorbanpoor, Alireza. *VarBayes-Sindy* (version 1.0.0) [Software].
 
 Cite the version you used and include the method or benchmark papers relevant to your experiment. [Citation metadata](CITATION.cff) · [Research references](docs/references.md)
 
 ## License and notices
 
-The project-wide license for the original SINDy VI contributions is pending review. The PySINDy copyright and MIT notice are supplied with the software attribution. [Third-party notices](THIRD_PARTY_NOTICES.md)
+The project-wide license for the original VarBayes-Sindy contributions is pending review. The PySINDy copyright and MIT notice are supplied with the software attribution. [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 The data-flow guide follows an LV run through the implementation. The experiment guide documents reproducible commands. [Data-flow reference](docs/data_flow.md) · [Experiments](docs/experiments.md)

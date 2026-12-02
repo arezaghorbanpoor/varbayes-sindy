@@ -3,10 +3,10 @@
 This example sets its own noise, smoothing, and inference settings. The
 plot propagates joint coefficient draws and the console prints the
 thresholded posterior-mean equations. For command-line options, run
-python -m sindy_vi.examples.ex_LV --help.
+python -m varbayes_sindy.examples.ex_LV --help.
 """
 
-from sindy_vi.examples.ex_LV import run
+from varbayes_sindy.examples.ex_LV import run
 
 model, metrics, *_ = run(
     steps=2000,

@@ -46,7 +46,7 @@ def orbit_metrics(system, model, t, reference, path):
             metrics[label+"_late_half_range"] = .5*float(np.ptp(tail))
         if system == "vdpo" and metrics["observed_mean_period"]:
             from scipy.spatial import cKDTree
-            from sindy_vi.prediction import integrate_coefficient_draws
+            from varbayes_sindy.prediction import integrate_coefficient_draws
             period = metrics["observed_mean_period"]
             cycle = reference[t >= t[-1]-period]
             cycle_tree = cKDTree(cycle)

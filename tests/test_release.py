@@ -11,13 +11,13 @@ import pyro
 from sklearn.base import clone
 import torch
 
-from sindy_vi import SBR_VI
-from sindy_vi.collapsed_vi import CollapsedVI
-from sindy_vi.priors import StudentTPrior
-from sindy_vi.numerics import scale_feature_columns
-from sindy_vi.preprocessing import weak_regression, smooth_training_states
-from sindy_vi.prediction import integrate_coefficient_draws
-from sindy_vi.benchmarks import benchmark
+from varbayes_sindy import VarBayesSindy
+from varbayes_sindy.collapsed_vi import CollapsedVI
+from varbayes_sindy.priors import StudentTPrior
+from varbayes_sindy.numerics import scale_feature_columns
+from varbayes_sindy.preprocessing import weak_regression, smooth_training_states
+from varbayes_sindy.prediction import integrate_coefficient_draws
+from varbayes_sindy.benchmarks import benchmark
 
 
 class ReleaseTests(unittest.TestCase):
@@ -66,7 +66,7 @@ class ReleaseTests(unittest.TestCase):
         y = x @ [1., 2.]
         guess = np.array([2., 3.])
         for qr in (False, True):
-            opt = SBR_VI(whiten_features=qr, initial_guess=guess, warm_steps=1, continue_after_warm=False,
+            opt = VarBayesSindy(whiten_features=qr, initial_guess=guess, warm_steps=1, continue_after_warm=False,
                          sigma_floor=.1, vi_kwargs={"num_samples": 4})
             other = clone(opt)
             np.testing.assert_array_equal(other.get_params()["initial_guess"], guess)
@@ -82,7 +82,7 @@ class ReleaseTests(unittest.TestCase):
 
     def test_cold_start_without_parent_ols(self):
         with patch("numpy.linalg.lstsq", side_effect=AssertionError("unused solve")):
-            SBR_VI(warm_up=False, num_steps=1, sigma_floor=.1, vi_kwargs={"num_samples": 3}).fit(
+            VarBayesSindy(warm_up=False, num_steps=1, sigma_floor=.1, vi_kwargs={"num_samples": 3}).fit(
                 np.arange(10.)[:,None], np.arange(10.))
 
     def test_projected_likelihood_with_relative_scales(self):
@@ -91,7 +91,7 @@ class ReleaseTests(unittest.TestCase):
         values = {"beta": torch.tensor(rng.normal(size=(2, 3))), "sigma": torch.tensor(.3)}
         densities = []
         for use_projection in (True, False):
-            opt = SBR_VI(warm_up=False, num_steps=1, precision="float64", residual_scales=[1., 2.],
+            opt = VarBayesSindy(warm_up=False, num_steps=1, precision="float64", residual_scales=[1., 2.],
                          projected_likelihood=use_projection, sigma_floor=.02, vi_kwargs={"num_samples": 3}).fit(x,y)
             trace = pyro.poutine.trace(pyro.poutine.condition(opt._pyro_model, data=values))
             densities.append(trace.get_trace(opt._fit_x_, opt._fit_y_).log_prob_sum().item())
@@ -131,7 +131,7 @@ class ReleaseTests(unittest.TestCase):
                          [(0., True, 0), (0., False, 0), (.05, False, 0)])
 
     def test_effect_cutoff_invariant_to_feature_and_target_units(self):
-        from sindy_vi.numerics import select_effect_threshold
+        from varbayes_sindy.numerics import select_effect_threshold
         rng = np.random.default_rng(11)
         train, val = rng.normal(size=(24,2)), rng.normal(size=(19,2))
         beta, y = np.array([[2., .01]]), (2 * val[:,0])[:,None]

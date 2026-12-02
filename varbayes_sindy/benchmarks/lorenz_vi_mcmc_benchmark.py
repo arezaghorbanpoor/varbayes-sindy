@@ -64,8 +64,8 @@ def rmse(error):
 
 def make_regression_data(window, case, seed):
     """Build one of the factorial noise cases from the example simulator."""
-    from sindy_vi.examples.ex_Lorenz import HELDOUT_STATE, INITIAL_STATE, TRUE_COEFFICIENTS, rhs, simulate_trajectory
-    from sindy_vi.preprocessing import smooth_training_states
+    from varbayes_sindy.examples.ex_Lorenz import HELDOUT_STATE, INITIAL_STATE, TRUE_COEFFICIENTS, rhs, simulate_trajectory
+    from varbayes_sindy.preprocessing import smooth_training_states
 
     times = np.linspace(0., 5., 601)
     clean = simulate_trajectory(rhs, INITIAL_STATE, times)
@@ -91,7 +91,7 @@ def make_regression_data(window, case, seed):
 
 def score_posterior(mean, coefficient_draws, sigma_draws, data, rollout_draws=16):
     """Apply the shared cutoff and score coefficients and held-out predictions."""
-    from sindy_vi.prediction import integrate_coefficient_draws
+    from varbayes_sindy.prediction import integrate_coefficient_draws
 
     sparse = np.where(np.abs(mean) >= THRESHOLD, mean, 0.)
     true_support = data.truth != 0
@@ -100,7 +100,7 @@ def score_posterior(mean, coefficient_draws, sigma_draws, data, rollout_draws=16
     paths, failures = integrate_coefficient_draws(
         sparse[None], data.library, data.heldout[0], data.times, allow_failed=True,
     )
-    from sindy_vi.prediction import forecast_summary
+    from varbayes_sindy.prediction import forecast_summary
     forecast = None
     if coefficient_draws is not None and rollout_draws:
         indices = np.random.default_rng(17).choice(len(coefficient_draws),
@@ -129,8 +129,8 @@ def score_posterior(mean, coefficient_draws, sigma_draws, data, rollout_draws=16
 
 def fit_vi(data, seed, checkpoints, *, collapsed, draws, rollout_draws, prior_kwargs):
     """Fit one VI backend and score posterior snapshots at the requested steps."""
-    from sindy_vi import SBR_VI
-    from sindy_vi.examples.example_utils import resolved_settings
+    from varbayes_sindy import VarBayesSindy
+    from varbayes_sindy.examples.example_utils import resolved_settings
 
     snapshots = {}
     def checkpoint(optimizer, stage, step):
@@ -141,7 +141,7 @@ def fit_vi(data, seed, checkpoints, *, collapsed, draws, rollout_draws, prior_kw
                 mean = optimizer._coefficient_transform.inv(location).numpy() / optimizer.scale_
                 snapshots[step] = mean, sample
 
-    optimizer = SBR_VI(
+    optimizer = VarBayesSindy(
         prior_type="HorseshoePrior", custom_guide="HorseshoeGuide", prior_kwargs=prior_kwargs,
         warm_up=False, num_steps=checkpoints[-1], learning_rate=.02, threshold=THRESHOLD,
         whiten_features=True, scale_qr_by_targets=True, precision="float64", collapsed_vi=collapsed,
@@ -167,8 +167,8 @@ class MarginalModel:
     """HMC adapter for the production Gaussian scale-mixture likelihood."""
 
     def __init__(self, design, targets, floor, prior_kwargs=None):
-        from sindy_vi.collapsed_vi import CollapsedVI
-        from sindy_vi.priors import HorseshoePrior
+        from varbayes_sindy.collapsed_vi import CollapsedVI
+        from varbayes_sindy.priors import HorseshoePrior
         self.design, self.targets, self.floor = design, targets, floor
         self.n, self.p = design.shape
         self.k = targets.shape[1]
@@ -206,11 +206,11 @@ class MarginalModel:
 
     def validate_with_pyro(self):
         """Cross-check the collapsed target against the project's actual joint."""
-        from sindy_vi.priors import HorseshoePrior
-        from sindy_vi.sbr_vi import SBR_VI
+        from varbayes_sindy.priors import HorseshoePrior
+        from varbayes_sindy.estimator import VarBayesSindy
 
         rng = np.random.default_rng(313)
-        model = SBR_VI(sigma_floor=self.floor, prior_type="HorseshoePrior")
+        model = VarBayesSindy(sigma_floor=self.floor, prior_type="HorseshoePrior")
         model._coefficient_transform = None  # Same posterior expressed in scaled feature coordinates.
         model.prior_ = HorseshoePrior(self.k, self.p, **self.prior_kwargs)
         x, y = torch.tensor(self.design), torch.tensor(self.targets)
@@ -421,7 +421,7 @@ def compare_case(window, case, seed, vi_checkpoint_limit=10000, *, steps=VI_STEP
                  warmup=650, hmc_draws=1000, refine=True, inference_seed=None, rollout_draws=16,
                  prior_kwargs=None, floor_multiplier=1.):
     """Fit and score all four methods on one fixed design and derivative target."""
-    from sindy_vi.numerics import scale_feature_columns
+    from varbayes_sindy.numerics import scale_feature_columns
 
     data = make_regression_data(window, case, seed)
     data.sigma_floor *= floor_multiplier

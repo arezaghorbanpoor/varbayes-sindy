@@ -4,8 +4,8 @@ Simple feature libraries and analytic solutions provide expected results.
 """
 import unittest
 import numpy as np
-from sindy_vi.numerics import scale_feature_columns,summarize_coefficients
-from sindy_vi.prediction import integrate_coefficient_draws
+from varbayes_sindy.numerics import scale_feature_columns,summarize_coefficients
+from varbayes_sindy.prediction import integrate_coefficient_draws
 
 class IdentityLibrary:
     """Use the state as the sole feature for the scalar test ODE."""

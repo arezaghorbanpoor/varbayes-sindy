@@ -5,7 +5,7 @@ from pyro.optim.clipped_adam import ClippedAdam
 from scipy.special import expit, gammaln
 import torch
 
-from sindy_vi.priors import HorseshoePrior, LaplacePrior, StudentTPrior
+from varbayes_sindy.priors import HorseshoePrior, LaplacePrior, StudentTPrior
 
 
 COLLAPSIBLE_PRIORS = (HorseshoePrior, StudentTPrior, LaplacePrior)

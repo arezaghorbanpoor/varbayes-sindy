@@ -12,9 +12,9 @@ from time import perf_counter
 
 import numpy as np
 
-from sindy_vi import SBR_VI
-from sindy_vi.lv_reference import student_t_posterior_reference
-from sindy_vi.examples.example_utils import resolved_settings
+from varbayes_sindy import VarBayesSindy
+from varbayes_sindy.lv_reference import student_t_posterior_reference
+from varbayes_sindy.examples.example_utils import resolved_settings
 
 
 def run(n, p, k, condition, args):
@@ -38,10 +38,10 @@ def run(n, p, k, condition, args):
         common = dict(warm_up=False, collapsed_vi=collapsed, normalize_data=False, sigma_floor=.01,
                       learning_rate=.01, precision="float64", random_state=args.seed,
                       vi_kwargs={"num_particles": 2, "num_samples": args.draws})
-        SBR_VI(**{**common, "num_steps": 1, "vi_kwargs": {"num_samples": 2}}).fit(x,y)
+        VarBayesSindy(**{**common, "num_steps": 1, "vi_kwargs": {"num_samples": 2}}).fit(x,y)
         for steps in sorted(set(args.steps)):
             started = perf_counter()
-            fit = SBR_VI(num_steps=steps, **common).fit(x,y)
+            fit = VarBayesSindy(num_steps=steps, **common).fit(x,y)
             elapsed = perf_counter()-started
             candidate = np.moveaxis(np.quantile(fit.beta_samples,[.025,.5,.975],axis=0),0,-1)
             error = float(np.max(abs(candidate-intervals)/width[...,None]))
@@ -56,8 +56,8 @@ def run(n, p, k, condition, args):
 def compare_wide(n, p, k, condition, args):
     """Compare conditional means and runtimes with an observation-space Woodbury solve."""
     from scipy.linalg import cho_factor, cho_solve
-    from sindy_vi.collapsed_vi import CollapsedVI
-    from sindy_vi.priors import StudentTPrior
+    from varbayes_sindy.collapsed_vi import CollapsedVI
+    from varbayes_sindy.priors import StudentTPrior
     rng = np.random.default_rng(args.seed)
     u = np.linalg.qr(rng.normal(size=(n,n)))[0]
     v = np.linalg.qr(rng.normal(size=(p,n)))[0]

@@ -1,5 +1,5 @@
 """Public entry point for the PySINDy-compatible Bayesian optimizer."""
 
-from .sbr_vi import SBR_VI
+from .estimator import VarBayesSindy
 
-__all__ = ["SBR_VI"]
+__all__ = ["VarBayesSindy"]

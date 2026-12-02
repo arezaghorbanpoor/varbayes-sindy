@@ -12,8 +12,8 @@ if AVAILABLE:
     import torch
     import pyro
     from pyro.poutine.util import site_is_subsample
-    from sindy_vi.sbr_vi import SBR_VI
-    from sindy_vi.guides import HorseshoeGuide
+    from varbayes_sindy.estimator import VarBayesSindy
+    from varbayes_sindy.guides import HorseshoeGuide
 
 @unittest.skipUnless(AVAILABLE,"PyTorch/Pyro/PySINDy unavailable")
 class InferenceTests(unittest.TestCase):
@@ -28,7 +28,7 @@ class InferenceTests(unittest.TestCase):
         options=dict(warm_up=False,num_steps=3,warm_steps=3,
                      vi_kwargs={"num_samples":8},random_state=5)
         options.update(kwargs)
-        return SBR_VI(**options).fit(*self._linear_regression_data())
+        return VarBayesSindy(**options).fit(*self._linear_regression_data())
     def test_families(self):
         for family in ("StudentT","Laplace","Horseshoe","SpikeSlab"):
             with self.subTest(family=family):
@@ -110,7 +110,7 @@ class InferenceTests(unittest.TestCase):
         y *= 40
         options = dict(warm_up=False, num_steps=1, whiten_features=True,
                        initial_guess=np.zeros((1, 2)), vi_kwargs={"num_samples": 8})
-        models = [SBR_VI(scale_qr_by_targets=value, **options).fit(x, y)
+        models = [VarBayesSindy(scale_qr_by_targets=value, **options).fit(x, y)
                   for value in (False, True)]
         beta = torch.tensor([[.7, -1.8]])
         original_density = pyro.distributions.StudentT(2., 0., .1).log_prob(beta).sum()
@@ -138,7 +138,7 @@ class InferenceTests(unittest.TestCase):
         y = np.column_stack((first[:, 0], 2. - x[:, 1]))
         for family in ("StudentT", "Laplace", "Horseshoe", "SpikeSlab"):
             with self.subTest(family=family):
-                optimizer = SBR_VI(
+                optimizer = VarBayesSindy(
                     prior_type=family + "Prior", custom_guide=family + "Guide",
                     warm_up=False, num_steps=3, whiten_features=True, sigma_floor=.005,
                     initial_guess=np.zeros((2, 2)), vi_kwargs={"num_samples": 8},
@@ -189,8 +189,8 @@ class InferenceTests(unittest.TestCase):
         from scipy.special import gammaln
         from scipy.stats import multivariate_normal
 
-        from sindy_vi.collapsed_vi import CollapsedVI
-        from sindy_vi.priors import HorseshoePrior, LaplacePrior, StudentTPrior
+        from varbayes_sindy.collapsed_vi import CollapsedVI
+        from varbayes_sindy.priors import HorseshoePrior, LaplacePrior, StudentTPrior
 
         design = np.array([[1., -.5], [1., .7], [1., 1.2], [1., 1.9]])
         targets = np.array([[.1, -.3], [.2, .7], [1., .8], [.6, .4]])
@@ -244,7 +244,7 @@ class InferenceTests(unittest.TestCase):
         design = np.column_stack((np.ones_like(signal), signal, signal))
         for prior in ("HorseshoePrior", "StudentTPrior", "LaplacePrior"):
             with self.subTest(prior=prior):
-                optimizer = SBR_VI(
+                optimizer = VarBayesSindy(
                     collapsed_vi=True, prior_type=prior, sigma_floor=.05,
                     num_steps=25, learning_rate=.02, vi_kwargs={"num_samples": 16},
                 )
@@ -260,7 +260,7 @@ class InferenceTests(unittest.TestCase):
                 self.assertEqual(draws["sigma"].shape, (8,))
                 self.assertTrue((draws["sigma"] >= .05).all())
         with self.assertRaisesRegex(ValueError, "collapsed_vi supports"):
-            SBR_VI(collapsed_vi=True, prior_type="SpikeSlabPrior").fit(design, signal)
+            VarBayesSindy(collapsed_vi=True, prior_type="SpikeSlabPrior").fit(design, signal)
 
     def test_invalid_options(self):
         for options in (dict(continue_after_warm=False),dict(normalize_columns=True),

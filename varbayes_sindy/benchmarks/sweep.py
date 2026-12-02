@@ -20,7 +20,7 @@ def default_table():
     lines = ["| Example | Steps | State noise SD | Smoothing window | CLI prior | Score end | Plot end |",
              "|---|---:|---:|---:|---|---:|---:|"]
     for name in SYSTEMS:
-        mod = import_module("sindy_vi.examples.ex_"+name)
+        mod = import_module("varbayes_sindy.examples.ex_"+name)
         lines.append(f"| {name} | {mod.DEFAULT_STEPS} | {mod.DEFAULT_NOISE:g} | "
                      f"{getattr(mod,'SMOOTHING_WINDOW',0)} | {mod.DEFAULT_FAMILY} | "
                      f"{mod.SIMULATION_END:g} | {mod.FORECAST_END or mod.SIMULATION_END:g} |")
@@ -54,7 +54,7 @@ def main():
     if args.defaults:
         print(default_table())
         return
-    example = import_module("sindy_vi.examples.ex_"+args.system)
+    example = import_module("varbayes_sindy.examples.ex_"+args.system)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     for family, guide, noise, window, seed in product(args.families,args.guides,args.noise,args.windows,args.seeds):
         automatic = guide != "custom"

@@ -7,11 +7,11 @@ Run these commands from the repository root after installing the package. New re
 ## Matched comparisons
 
 ```sh
-python -m sindy_vi.benchmarks.benchmark --system lv --steps 2000 --seeds 11 22 33
-python -m sindy_vi.benchmarks.benchmark --system lorenz --collapsed-vi --seeds 11 22 33
-python -m sindy_vi.benchmarks.lorenz_vi_mcmc_benchmark --case clean --seed 987 --clean-vi-steps 2000 --output-dir results/runs/floor1
-python -m sindy_vi.benchmarks.lorenz_vi_mcmc_benchmark --case clean --seed 987 --clean-vi-steps 2000 --floor-multiplier 10 --output-dir results/runs/floor10
-python -m sindy_vi.benchmarks.lorenz_vi_mcmc_benchmark --case both --seed 11 --inference-seed 101 --window 11 --output-dir results/runs/lorenz-noisy
+python -m varbayes_sindy.benchmarks.benchmark --system lv --steps 2000 --seeds 11 22 33
+python -m varbayes_sindy.benchmarks.benchmark --system lorenz --collapsed-vi --seeds 11 22 33
+python -m varbayes_sindy.benchmarks.lorenz_vi_mcmc_benchmark --case clean --seed 987 --clean-vi-steps 2000 --output-dir results/runs/floor1
+python -m varbayes_sindy.benchmarks.lorenz_vi_mcmc_benchmark --case clean --seed 987 --clean-vi-steps 2000 --floor-multiplier 10 --output-dir results/runs/floor10
+python -m varbayes_sindy.benchmarks.lorenz_vi_mcmc_benchmark --case both --seed 11 --inference-seed 101 --window 11 --output-dir results/runs/lorenz-noisy
 ```
 
 The matched Lorenz runner gives standard VI, collapsed VI, marginal Hamiltonian Monte Carlo (HMC), and sequentially thresholded least squares (STLSQ) the same regression data. Array hashes identify the inputs. The two VI fits use the same prior hyperparameters, particle count, learning rate, and decay. Standard VI can record intermediate checkpoints. The runner scores all four methods on the same held-out initial condition and reports interval-width ratios and median differences for active and inactive terms. Assess the HMC reference from its four chains using rank-normalized split R-hat, effective sample sizes, and large energy errors.
@@ -21,20 +21,20 @@ Forecast subsets retain complete joint coefficient draws. A failed path contribu
 ## Priors, guides and model selection
 
 ```sh
-python -m sindy_vi.benchmarks.sweep --system DDo --families Horseshoe --guides custom --windows 0 7 11 21 --noise .01 .02 .05
+python -m varbayes_sindy.benchmarks.sweep --system DDo --families Horseshoe --guides custom --windows 0 7 11 21 --noise .01 .02 .05
 ```
 
 The sweep passes optimizer options to the shared runner. Each comparison specifies the support cutoff, prior and guide settings, particle count, learning-rate decay, draw count, and preprocessing window. LV uses a fixed floor of .005. The other examples compute the floor as 0.0001 times the RMS training rate. Each run records the numeric floor and optimizer settings.
 
-For a separate discovery problem, `sindy_vi.numerics.select_effect_threshold` selects a cutoff on a validation trajectory using term RMS contributions in declared target units. It returns a physical coefficient array and mask. Reserve a third trajectory for evaluation. The six synthetic examples keep their original physical cutoffs for comparability.
+For a separate discovery problem, `varbayes_sindy.numerics.select_effect_threshold` selects a cutoff on a validation trajectory using term RMS contributions in declared target units. It returns a physical coefficient array and mask. Reserve a third trajectory for evaluation. The six synthetic examples keep their original physical cutoffs for comparability.
 
 ## Posterior calibration and observed trajectories
 
 ```sh
-python -m sindy_vi.benchmarks.calibration --mode sbc --data-seeds 11 22 33 44 --steps 500 --draws 250 --output results/runs/sbc.json
-python -m sindy_vi.benchmarks.calibration --mode regression --design correlated --inference-seeds 101 202 --output results/runs/fixed.json
-python -m sindy_vi.benchmarks.calibration --mode trajectory --methods raw smoothed weak --initial-seeds 91 92 --data-seeds 11 22 33 --inference-seeds 101 202 --output results/runs/trajectory.json
-python -m sindy_vi.benchmarks.calibration --mode trajectory --design missing --dt .025 --samples 601 --units 10 --output results/runs/missing.json
+python -m varbayes_sindy.benchmarks.calibration --mode sbc --data-seeds 11 22 33 44 --steps 500 --draws 250 --output results/runs/sbc.json
+python -m varbayes_sindy.benchmarks.calibration --mode regression --design correlated --inference-seeds 101 202 --output results/runs/fixed.json
+python -m varbayes_sindy.benchmarks.calibration --mode trajectory --methods raw smoothed weak --initial-seeds 91 92 --data-seeds 11 22 33 --inference-seeds 101 202 --output results/runs/trajectory.json
+python -m varbayes_sindy.benchmarks.calibration --mode trajectory --design missing --dt .025 --samples 601 --units 10 --output results/runs/missing.json
 ```
 
 Simulation-based calibration (SBC) draws coefficients, residual SD, and observations from the same Student-t regression model used for fitting. It records the rank of each simulated parameter among its posterior draws. Fixed-truth regression assesses repeated-data interval coverage. The LV trajectory study uses three training initial conditions per initial-condition seed and an untouched test orbit. Change `--dt` and `--samples` together to keep the time span fixed. The missing-term condition removes the true interaction from the feature library. The correlated trajectory condition appends a linear combination of two existing columns, creating exact collinearity. Assessment includes held-out derivative RMSE and coverage of the retained physical coefficients. Optimizer replications on identical data are averaged within dataset before averaging coverage across datasets.
@@ -44,8 +44,8 @@ The weak form integrates library columns against a compact polynomial test funct
 ## Numerical cost and identifiability
 
 ```sh
-python -m sindy_vi.benchmarks.scaling --n 100 400 --p 2 4 --k 1 2 --conditions 1 5 --output results/runs/scaling.json
-python -m sindy_vi.benchmarks.scaling --n 8 --p 64 --k 2 --conditions 1 100 --output results/runs/wide.json
+python -m varbayes_sindy.benchmarks.scaling --n 100 400 --p 2 4 --k 1 2 --conditions 1 5 --output results/runs/scaling.json
+python -m varbayes_sindy.benchmarks.scaling --n 8 --p 64 --k 2 --conditions 1 100 --output results/runs/wide.json
 ```
 
 Tall designs use an independent importance-sampling reference. Each backend warms up, then fits increasing step budgets at the same precision. Reported success requires all tested marginal quantiles to lie within the specified fraction of the reference width. The runner records failures of the reference and unmet tolerances. Wide designs compare the production singular-vector conditional with an independent observation-space Woodbury solve at fixed scales. Variance and mean discrepancies accompany the timings.

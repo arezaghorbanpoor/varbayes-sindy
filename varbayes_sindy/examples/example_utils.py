@@ -6,12 +6,12 @@ from time import perf_counter
 
 import numpy as np
 import pysindy as ps
-from sindy_vi import SBR_VI
-from sindy_vi.preprocessing import smooth_training_states
-from sindy_vi.prediction import integrate_coefficient_draws, forecast_summary
+from varbayes_sindy import VarBayesSindy
+from varbayes_sindy.preprocessing import smooth_training_states
+from varbayes_sindy.prediction import integrate_coefficient_draws, forecast_summary
 from scipy.integrate import solve_ivp
 
-from sindy_vi.utils import plot_coefficient_distributions, plot_posterior_trajectories
+from varbayes_sindy.utils import plot_coefficient_distributions, plot_posterior_trajectories
 
 
 def simulate_trajectory(rhs, initial_state, times):
@@ -176,7 +176,7 @@ def fit_experiment(data, times, library, options, overrides):
         if key == "vi_kwargs":
             value = {**options[key], **value}
         options[key] = value
-    model = ps.SINDy(optimizer=SBR_VI(**options), feature_library=library,
+    model = ps.SINDy(optimizer=VarBayesSindy(**options), feature_library=library,
                      differentiation_method=data.differentiate)
     return model.fit(data.training, t=times, x_dot=data.derivatives)
 

@@ -14,10 +14,10 @@ from pathlib import Path
 import numpy as np
 import pysindy as ps
 
-from sindy_vi import SBR_VI
-from sindy_vi.examples.ex_LV import HELDOUT_STATE, TRUE_COEFFICIENTS, rhs
-from sindy_vi.examples.example_utils import resolved_settings, simulate_trajectory
-from sindy_vi.preprocessing import smooth_training_states, weak_regression
+from varbayes_sindy import VarBayesSindy
+from varbayes_sindy.examples.ex_LV import HELDOUT_STATE, TRUE_COEFFICIENTS, rhs
+from varbayes_sindy.examples.example_utils import resolved_settings, simulate_trajectory
+from varbayes_sindy.preprocessing import smooth_training_states, weak_regression
 
 
 def calibration_data(mode, data_seed, initial_seed, samples, design_case, method, dt, noise, units):
@@ -81,7 +81,7 @@ def run_case(mode, backend, data_seed, inference_seed, initial_seed, method, des
     """Fit one backend and record truth ranks, interval inclusion, and held-out error."""
     x, y, truth, test, rates, sigma = calibration_data(
         mode, data_seed, initial_seed, args.samples, design_case, method, args.dt, args.noise, args.units)
-    opt = SBR_VI(collapsed_vi=backend == "collapsed", warm_up=False, sigma_floor=.01,
+    opt = VarBayesSindy(collapsed_vi=backend == "collapsed", warm_up=False, sigma_floor=.01,
                  normalize_data=False, precision="float64", random_state=inference_seed, num_steps=args.steps,
                  learning_rate=.01, threshold=args.threshold, vi_kwargs={"num_samples": args.draws}).fit(x, y)
     low, high = np.quantile(opt.beta_samples, [.025, .975], axis=0)

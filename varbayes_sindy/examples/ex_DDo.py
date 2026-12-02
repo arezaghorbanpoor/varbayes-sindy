@@ -1,7 +1,7 @@
-"""Recover the Lorenz equations from a synthetic trajectory.
+"""Identify cubic stiffness and damping in an unforced Duffing oscillator.
 
-Fit a quadratic library and evaluate forecasts from an independent initial
-condition. The longer trajectory plot illustrates phase divergence.
+Fit a cubic library and assess forecasts and energy dissipation on
+held-out states.
 """
 
 import argparse
@@ -10,41 +10,61 @@ import json
 import numpy as np
 import pysindy as ps
 
-from sindy_vi.examples.example_utils import (fit_experiment, prepare_experiment, resolved_settings,
+from varbayes_sindy.examples.example_utils import (fit_experiment, prepare_experiment, resolved_settings,
                                              show_example_plots, simulate_trajectory)
-from sindy_vi.utils import example_diagnostics
+from varbayes_sindy.utils import example_diagnostics
 
 
 DEFAULT_STEPS = 5000
 DEFAULT_PROGRESS_EVERY = 500
 COLLAPSED_VI = False
-DEFAULT_FAMILY = "Horseshoe"
-DEFAULT_NOISE = 0.
+DEFAULT_FAMILY = "StudentT"
+DEFAULT_NOISE = 0.00
 SMOOTHING_WINDOW = 0  # Zero disables smoothing.
 SHOW_DIAGNOSTICS = False
 SHOW_COEFFICIENT_DISTRIBUTIONS = False
 SHOW_POSTERIOR_TRAJECTORIES = True
 SHOW_THRESHOLDED_TRAJECTORY = True
-FORECAST_END = 10
-SIMULATION_END = 5.
+FORECAST_END = None  # None uses the scoring grid endpoint.
+# Parameter set 1 from the DSINDy benchmark.
+LINEAR_STIFFNESS = 1.
+DAMPING = .1
+CUBIC_STIFFNESS = 5.
+COEFFICIENT_THRESHOLD = .05
+SIMULATION_END = 10.
 NUM_TIME_POINTS = 601
-INITIAL_STATE = (-8., 8., 27.)
-HELDOUT_STATE = (8., 7., 15.)
+INITIAL_STATE = (0., 1.)
+HELDOUT_STATE = (0.5, 0.)
+# Match true coefficients to the feature names used for scoring.
 TRUE_COEFFICIENTS = (
-    {"x0": -10., "x1": 10.},
-    {"x0": 28., "x1": -1., "x0 x2": -1.},
-    {"x2": -8. / 3., "x0 x1": 1.},
+    {"x1": 1.},
+    {"x0": -LINEAR_STIFFNESS, "x1": -DAMPING, "x0^3": -CUBIC_STIFFNESS},
 )
 
 
 def rhs(t, state):
-    """Return the simulator's time derivatives for the x, y, and z states."""
-    x, y, z = state
-    return np.array([10 * (y - x), x * (28 - z) - y, x * y - 8 * z / 3])
+    """Evaluate the damped Duffing equations for displacement and velocity.
+
+    Parameters
+    ----------
+    t : float
+        Time supplied by the ODE solver. The system is autonomous.
+    state : array-like, shape (2,)
+        Displacement and velocity.
+
+    Returns
+    -------
+    ndarray, shape (2,)
+        Velocity and acceleration from linear damping and cubic stiffness.
+    """
+    x, v = state
+    acceleration = -LINEAR_STIFFNESS * x - DAMPING * v - CUBIC_STIFFNESS * x**3
+    return np.array([v, acceleration])
 
 
 def run(seed=987, steps=None, noise=DEFAULT_NOISE, exact_derivatives=False, *,
-        smoothing_window=SMOOTHING_WINDOW, collapsed_vi=COLLAPSED_VI,
+        collapsed_vi=COLLAPSED_VI,
+        smoothing_window=SMOOTHING_WINDOW,
         progress_every=DEFAULT_PROGRESS_EVERY,
         show_diagnostics=SHOW_DIAGNOSTICS,
         show_coefficient_distributions=SHOW_COEFFICIENT_DISTRIBUTIONS,
@@ -52,7 +72,7 @@ def run(seed=987, steps=None, noise=DEFAULT_NOISE, exact_derivatives=False, *,
         forecast_end=FORECAST_END,
         show_thresholded_trajectory=SHOW_THRESHOLDED_TRAJECTORY, data_seed=None, inference_seed=None,
         optimizer_options=None, diagnostic_draws=0):
-    """Fit the Lorenz equations and assess forecasts from another initial condition.
+    """Fit a synthetic damped Duffing oscillator with a cubic feature library.
 
     Parameters
     ----------
@@ -77,7 +97,7 @@ def run(seed=987, steps=None, noise=DEFAULT_NOISE, exact_derivatives=False, *,
         Seeds for synthetic measurements and inference, respectively.
         Each falls back to seed when omitted.
     optimizer_options : dict or None, optional
-        Override SBR_VI settings. Nested vi_kwargs overrides merge by key.
+        Override VarBayesSindy settings. Nested vi_kwargs overrides merge by key.
     show_diagnostics : bool, default=False
         Return fit settings, held-out scores, posterior summaries, and the
         sequentially thresholded least-squares (STLSQ) baseline.
@@ -111,12 +131,14 @@ def run(seed=987, steps=None, noise=DEFAULT_NOISE, exact_derivatives=False, *,
 
     Notes
     -----
-    The standard fit uses a horseshoe prior and matching custom guide in
-    target-scaled QR coordinates. Finite differences are sixth order for
-    clean measurements and second order when measurement noise is added.
+    The default Student-t prior and guide are used for standard VI. The
+    coefficient cutoff is 0.05 in physical units. It applies to the
+    reported point estimate.
     """
     if exact_derivatives and smoothing_window != 0:
         raise ValueError("exact_derivatives requires smoothing_window=0")
+    if not np.isfinite(noise) or noise < 0:
+        raise ValueError("noise must be finite and nonnegative")
     if exact_derivatives and noise != 0:
         raise ValueError("Use --noise 0 with --exact-derivatives to isolate inference")
     steps = DEFAULT_STEPS if steps is None else steps
@@ -127,23 +149,24 @@ def run(seed=987, steps=None, noise=DEFAULT_NOISE, exact_derivatives=False, *,
                               exact_derivatives, smoothing_window, 6 if noise == 0 else 2)
     observed, heldout, derivatives = data.observed, data.heldout, data.derivatives
     derivative_rms = np.sqrt(np.mean(derivatives ** 2))
-    library = ps.PolynomialLibrary(degree=2, include_bias=True)
+    library = ps.PolynomialLibrary(degree=3, include_bias=True)
     options = dict(
         collapsed_vi=collapsed_vi,
         prior_type=DEFAULT_FAMILY + "Prior", custom_guide=DEFAULT_FAMILY + "Guide",
         warm_up=False, num_steps=steps, learning_rate=.02,
         whiten_features=True, scale_qr_by_targets=True,
         sigma_floor=1e-4 * derivative_rms,
-        random_state=inference_seed, unbias=False,
+        threshold=COEFFICIENT_THRESHOLD, random_state=inference_seed,
+        unbias=False,
         custom_guide_kwargs={"init_scale": .001},
-        vi_kwargs={"num_samples": 500, "num_particles": 12 if collapsed_vi else 2,
-                   "lr_decay": .9995 if collapsed_vi else .9985,
+        vi_kwargs={"num_samples": 500, "num_particles": 8 if collapsed_vi else 2,
+                   "lr_decay": .999 if collapsed_vi else .9985,
                    "progress_every": progress_every},
     )
     model = fit_experiment(data, times, library, options, optimizer_options)
 
     plot_metrics = show_example_plots(
-        model, times, HELDOUT_STATE, heldout, ("x", "y", "z"),
+        model, times, HELDOUT_STATE, heldout, ("Displacement", "Velocity"),
         show_coefficient_distributions=show_coefficient_distributions,
         show_posterior_trajectories=show_posterior_trajectories,
         progress_every=progress_every, forecast_end=forecast_end, rhs=rhs,
@@ -159,7 +182,7 @@ def run(seed=987, steps=None, noise=DEFAULT_NOISE, exact_derivatives=False, *,
                 "smoothing_span": (max(0, smoothing_window - 1) * float(times[1] - times[0])),
                 "difference_order": None if exact_derivatives else data.differentiate.order,
                 "scoring_end": float(times[-1]), "forecast_end": forecast_end or float(times[-1]),
-                "system": "lorenz", "seed": seed, "steps": steps, "noise": noise,
+                "system": "ddo", "seed": seed, "steps": steps, "noise": noise,
                 "exact_derivatives": exact_derivatives,
             },
             rhs=rhs, times=times, heldout=heldout, coefficients_by_term=TRUE_COEFFICIENTS,
@@ -206,10 +229,12 @@ def main():
     args = parser.parse_args()
     if args.diagnostic_draws < 0:
         parser.error("--diagnostic-draws must be nonnegative")
-    if args.exact_derivatives and (args.noise != 0 or args.smoothing_window != 0):
-        parser.error("--exact-derivatives requires --noise 0 and --smoothing-window 0")
     if args.progress_every < 0:
         parser.error("--progress-every must be nonnegative")
+    if not np.isfinite(args.noise) or args.noise < 0:
+        parser.error("--noise must be finite and nonnegative")
+    if args.exact_derivatives and (args.noise != 0 or args.smoothing_window != 0):
+        parser.error("--exact-derivatives requires --noise 0 and --smoothing-window 0")
     model, metrics, *_ = run(**vars(args))
     model.print()
     if metrics:

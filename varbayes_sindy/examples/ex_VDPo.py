@@ -1,7 +1,7 @@
-"""Identify the constant-current FitzHugh–Nagumo dynamics.
+"""Identify the nonlinear damping in a synthetic Van der Pol oscillator.
 
-Fit a cubic library for the fast voltage and slow recovery variables.
-The held-out diagnostics track peak timing and the slow nullcline.
+A cubic library captures the displacement-squared velocity term. Held-out
+checks include cycle amplitude, period, and return toward the cycle.
 """
 
 import argparse
@@ -10,57 +10,50 @@ import json
 import numpy as np
 import pysindy as ps
 
-from sindy_vi.examples.example_utils import (fit_experiment, prepare_experiment, resolved_settings,
+from varbayes_sindy.examples.example_utils import (fit_experiment, prepare_experiment, resolved_settings,
                                              show_example_plots, simulate_trajectory)
-from sindy_vi.utils import example_diagnostics
+from varbayes_sindy.utils import example_diagnostics
 
 
-DEFAULT_STEPS = 5000
+DEFAULT_STEPS = 3000
 DEFAULT_PROGRESS_EVERY = 500
 COLLAPSED_VI = False
-DEFAULT_FAMILY = "StudentT"
-DEFAULT_NOISE = 0.01
+DEFAULT_FAMILY = "Horseshoe"
+DEFAULT_NOISE = 0.02
 SHOW_DIAGNOSTICS = False
 SHOW_COEFFICIENT_DISTRIBUTIONS = False
 SHOW_POSTERIOR_TRAJECTORIES = True
 SHOW_THRESHOLDED_TRAJECTORY = True
-FORECAST_END = None  # None uses the scoring grid endpoint.
-APPLIED_CURRENT = .5
-RECOVERY_OFFSET = .7
-RECOVERY_FEEDBACK = .8
-RECOVERY_RATE = .08
-COEFFICIENT_THRESHOLD = .025
-SIMULATION_END = 120.
-NUM_TIME_POINTS = 1201
-INITIAL_STATE = (-1., 1.)
-HELDOUT_STATE = (.5, .3)
+FORECAST_END = 40  # None uses the scoring grid endpoint.
+MU = 2.
+SIMULATION_END = 20.
+NUM_TIME_POINTS = 601
+INITIAL_STATE = (2., 0.)
+HELDOUT_STATE = (1., 1.)
 # Match true coefficients to the feature names used for scoring.
 TRUE_COEFFICIENTS = (
-    {"1": APPLIED_CURRENT, "x0": 1., "x1": -1., "x0^3": -1. / 3.},
-    {"1": RECOVERY_RATE * RECOVERY_OFFSET, "x0": RECOVERY_RATE,
-     "x1": -RECOVERY_RATE * RECOVERY_FEEDBACK},
+    {"x1": 1.},
+    {"x0": -1., "x1": MU, "x0^2 x1": -MU},
 )
 
 
 def rhs(t, state):
-    """Evaluate the constant-current FitzHugh–Nagumo equations.
+    """Evaluate the Van der Pol equations for displacement and velocity.
 
     Parameters
     ----------
     t : float
-        Time supplied by the ODE solver. The current is constant.
+        Time supplied by the ODE solver. The system is autonomous.
     state : array-like, shape (2,)
-        Dimensionless voltage and recovery variables.
+        Displacement and velocity.
 
     Returns
     -------
     ndarray, shape (2,)
-        Voltage and recovery derivatives.
+        Velocity and acceleration, with nonlinear damping set by ``MU``.
     """
-    voltage, recovery = state
-    dv = voltage - voltage**3 / 3. - recovery + APPLIED_CURRENT
-    dw = RECOVERY_RATE * (voltage + RECOVERY_OFFSET - RECOVERY_FEEDBACK * recovery)
-    return np.array([dv, dw])
+    x, v = state
+    return np.array([v, -x + MU * (1. - x**2) * v])
 
 
 def run(seed=987, steps=None, noise=DEFAULT_NOISE, exact_derivatives=False, *,
@@ -72,7 +65,7 @@ def run(seed=987, steps=None, noise=DEFAULT_NOISE, exact_derivatives=False, *,
         forecast_end=FORECAST_END,
         show_thresholded_trajectory=SHOW_THRESHOLDED_TRAJECTORY, data_seed=None, inference_seed=None,
         optimizer_options=None, diagnostic_draws=0, smoothing_window=0):
-    """Fit the voltage and recovery equations of the FitzHugh–Nagumo model.
+    """Fit a synthetic Van der Pol oscillator with a cubic feature library.
 
     Parameters
     ----------
@@ -97,7 +90,7 @@ def run(seed=987, steps=None, noise=DEFAULT_NOISE, exact_derivatives=False, *,
         Seeds for synthetic measurements and inference, respectively.
         Each falls back to seed when omitted.
     optimizer_options : dict or None, optional
-        Override SBR_VI settings. Nested vi_kwargs overrides merge by key.
+        Override VarBayesSindy settings. Nested vi_kwargs overrides merge by key.
     show_diagnostics : bool, default=False
         Return fit settings, held-out scores, posterior summaries, and the
         sequentially thresholded least-squares (STLSQ) baseline.
@@ -131,9 +124,9 @@ def run(seed=987, steps=None, noise=DEFAULT_NOISE, exact_derivatives=False, *,
 
     Notes
     -----
-    The constant feature represents the applied current and recovery
-    offset. The 0.025 point-estimate cutoff is chosen to retain small
-    coefficients in the slow recovery equation.
+    The cubic library includes the nonlinear damping term. Standard VI uses
+    a horseshoe prior and matching guide in target-scaled QR coordinates.
+    The default point-estimate cutoff is 0.1 in physical units.
     """
     if not np.isfinite(noise) or noise < 0:
         raise ValueError("noise must be finite and nonnegative")
@@ -154,8 +147,7 @@ def run(seed=987, steps=None, noise=DEFAULT_NOISE, exact_derivatives=False, *,
         warm_up=False, num_steps=steps, learning_rate=.02,
         whiten_features=True, scale_qr_by_targets=True,
         sigma_floor=1e-4 * derivative_rms,
-        threshold=COEFFICIENT_THRESHOLD, random_state=inference_seed,
-        unbias=False,
+        threshold=.1, random_state=inference_seed, unbias=False,
         custom_guide_kwargs={"init_scale": .001},
         vi_kwargs={"num_samples": 500, "num_particles": 8 if collapsed_vi else 2,
                    "lr_decay": .999 if collapsed_vi else .9985,
@@ -164,7 +156,7 @@ def run(seed=987, steps=None, noise=DEFAULT_NOISE, exact_derivatives=False, *,
     model = fit_experiment(data, times, library, options, optimizer_options)
 
     plot_metrics = show_example_plots(
-        model, times, HELDOUT_STATE, heldout, ("Voltage", "Recovery"),
+        model, times, HELDOUT_STATE, heldout, ("Displacement", "Velocity"),
         show_coefficient_distributions=show_coefficient_distributions,
         show_posterior_trajectories=show_posterior_trajectories,
         progress_every=progress_every, forecast_end=forecast_end, rhs=rhs,
@@ -180,7 +172,7 @@ def run(seed=987, steps=None, noise=DEFAULT_NOISE, exact_derivatives=False, *,
                 "smoothing_span": (max(0, smoothing_window - 1) * float(times[1] - times[0])),
                 "difference_order": None if exact_derivatives else data.differentiate.order,
                 "scoring_end": float(times[-1]), "forecast_end": forecast_end or float(times[-1]),
-                "system": "fn", "applied_current": APPLIED_CURRENT, "seed": seed, "steps": steps, "noise": noise,
+                "system": "vdpo", "seed": seed, "steps": steps, "noise": noise,
                 "exact_derivatives": exact_derivatives,
             },
             rhs=rhs, times=times, heldout=heldout, coefficients_by_term=TRUE_COEFFICIENTS,

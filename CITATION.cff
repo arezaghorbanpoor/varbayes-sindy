@@ -1,7 +1,7 @@
 cff-version: "1.2.0"
-message: "If you use SINDy VI in research, please cite the software version you used."
+message: "If you use VarBayes-Sindy in research, please cite the software version you used."
 type: software
-title: "SINDy VI"
+title: "VarBayes-Sindy"
 authors:
   - family-names: "Ghorbanpoor"
     given-names: "Alireza"

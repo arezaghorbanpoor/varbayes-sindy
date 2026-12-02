@@ -8,8 +8,8 @@ control uses unsmoothed states. Results are written to stdout as JSON.
 import argparse
 import json
 
-from sindy_vi.examples.ex_LV import run as run_lv
-from sindy_vi.examples.ex_Lorenz import run as run_lorenz
+from varbayes_sindy.examples.ex_LV import run as run_lv
+from varbayes_sindy.examples.ex_Lorenz import run as run_lorenz
 
 
 LV_GUIDE = "auto"

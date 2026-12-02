@@ -15,12 +15,12 @@ import pyro.distributions as dist
 from pyro.distributions.transforms import LowerCholeskyAffine
 from pyro.infer.autoguide.initialization import init_to_value
 from pysindy.optimizers import BaseOptimizer
-from sindy_vi.collapsed_vi import CollapsedVI
-from sindy_vi.priors import HorseshoePrior, StudentTPrior, LaplacePrior, SpikeSlabPrior
-from sindy_vi.guides import HorseshoeGuide, StudentTGuide, LaplaceGuide, SpikeSlabGuide, make_autoguide
-from sindy_vi.numerics import scale_feature_columns, summarize_coefficients
+from varbayes_sindy.collapsed_vi import CollapsedVI
+from varbayes_sindy.priors import HorseshoePrior, StudentTPrior, LaplacePrior, SpikeSlabPrior
+from varbayes_sindy.guides import HorseshoeGuide, StudentTGuide, LaplaceGuide, SpikeSlabGuide, make_autoguide
+from varbayes_sindy.numerics import scale_feature_columns, summarize_coefficients
 
-class SBR_VI(BaseOptimizer):
+class VarBayesSindy(BaseOptimizer):
     """Sparse Bayesian regression for derivative observations.
 
     Parameters
@@ -146,7 +146,7 @@ class SBR_VI(BaseOptimizer):
     Fit a one-term derivative regression from an explicit zero start.
 
     >>> x = np.linspace(-1., 1., 20)[:, None]
-    >>> optimizer = SBR_VI(warm_up=False, num_steps=3,
+    >>> optimizer = VarBayesSindy(warm_up=False, num_steps=3,
     ...                    sigma_floor=.01, initial_guess=np.zeros((1, 1)),
     ...                    vi_kwargs={"num_samples": 8})
     >>> _ = optimizer.fit(x, -x)
@@ -267,7 +267,7 @@ class SBR_VI(BaseOptimizer):
 
         Returns
         -------
-        self : SBR_VI
+        self : VarBayesSindy
             Fitted optimizer.
 
         Raises

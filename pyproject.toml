@@ -3,7 +3,7 @@ requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "sindy-vi"
+name = "varbayes-sindy"
 version = "1.0.0"
 description = "Sparse Bayesian derivative regression with standard and collapsed variational inference"
 readme = "README.md"
@@ -17,4 +17,4 @@ dependencies = [
 notebook = ["jupyterlab>=4,<5", "ipykernel"]
 
 [tool.setuptools.packages.find]
-include = ["sindy_vi*"]
+include = ["varbayes_sindy*"]

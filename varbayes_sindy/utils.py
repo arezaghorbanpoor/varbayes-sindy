@@ -5,8 +5,8 @@ import warnings
 import numpy as np
 from pysindy import STLSQ
 
-from sindy_vi.lv_reference import compare_intervals, student_t_posterior_reference
-from sindy_vi.prediction import integrate_coefficient_draws
+from varbayes_sindy.lv_reference import compare_intervals, student_t_posterior_reference
+from varbayes_sindy.prediction import integrate_coefficient_draws
 
 
 def fit_diagnostics(model, observed, derivatives, *, true_coefficients=None,
@@ -16,7 +16,7 @@ def fit_diagnostics(model, observed, derivatives, *, true_coefficients=None,
     Parameters
     ----------
     model : pysindy.SINDy
-        Fitted SINDy model with an SBR_VI optimizer.
+        Fitted SINDy model with a VarBayesSindy optimizer.
     observed, derivatives : array-like, shape (n_times, n_states)
         Preprocessed training states and the derivative targets used for the fit.
     true_coefficients : array-like, shape (n_states, n_features), optional
@@ -108,7 +108,7 @@ def example_diagnostics(model, observed, derivatives, *, run_info, rhs, times,
     Parameters
     ----------
     model : pysindy.SINDy
-        Fitted SINDy model with an SBR_VI optimizer.
+        Fitted SINDy model with a VarBayesSindy optimizer.
     observed, derivatives : array-like, shape (n_times, n_states)
         Preprocessed training states and derivative targets used for the fit.
     run_info : dict
@@ -232,7 +232,7 @@ def evaluate_heldout_fit(model, rhs, times, heldout_state, heldout, coefficients
         "heldout_trajectory_rmse": trajectory_rmse,
     }
     if system:
-        from sindy_vi.examples.physics import orbit_metrics
+        from varbayes_sindy.examples.physics import orbit_metrics
         metrics["physical_diagnostics"] = orbit_metrics(system, model, times, heldout, paths[0] if complete else None)
     return metrics, true_coefficients
 

@@ -28,7 +28,7 @@ def make_autoguide(model, guide_type, guide_kwargs=None):
         Pyro model with a possible discrete coefficient indicator ``z``.
     guide_type : str
         Name of a supported automatic guide. See
-        :class:`sbr_vi.SBR_VI`.
+        :class:`varbayes_sindy.VarBayesSindy`.
     guide_kwargs : dict or None, optional
         Arguments forwarded to the guide constructor.
 

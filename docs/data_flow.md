@@ -1,4 +1,4 @@
-# SINDy VI 1.0.0 data-flow and code reference
+# VarBayes-Sindy 1.0.0 data-flow and code reference
 
 This guide follows the v1.0.0 code. Paths are relative to the release root. Run code from the repository root with the project interpreter. Small iteration budgets check the interface. Use a suitable budget to assess fit quality or posterior uncertainty.
 
@@ -19,7 +19,7 @@ flowchart TD
     D -->|"Smoothed training states"| E["PySINDy · finite differences and feature library"]
     B -->|"Library and optimizer settings"| F["example_utils.py · fit_experiment"]
     E -->|"Training states and estimated derivatives"| F
-    F -->|"Feature matrix and derivative targets"| G["sbr_vi.py · SBR_VI"]
+    F -->|"Feature matrix and derivative targets"| G["estimator.py · VarBayesSindy"]
     G -->|"Scaled regression and horseshoe prior"| H["collapsed_vi.py"]
     H -->|"Joint coefficient draws, residual scales and conditional means"| G
     G -->|"Fitted PySINDy model"| I["ex_LV.py · plot, score and return"]
@@ -37,7 +37,7 @@ The packaged IDE launcher sets `noise=0.1`, `smoothing_window=11` and `exact_der
 | Feature matrix `Θ` | `(601, 6)` | PySINDy evaluates `1, x0, x1, x0^2, x0 x1, x1^2`. The optimizer regresses the derivative targets on these columns. |
 | `beta_samples` | `(500, 2, 6)` | One full coefficient matrix per draw. Each is used together when forecasting. |
 | `sigma_samples` | `(500,)` | Effective derivative residual SD draws, including the floor. Equation-specific SDs are available as `equation_sigma_samples_`. |
-| `posterior_mean_coef_`, `sparse_coef_` | Each `(2, 6)` | The full mean and the thresholded equation are both stored by `SBR_VI`. |
+| `posterior_mean_coef_`, `sparse_coef_` | Each `(2, 6)` | The full mean and the thresholded equation are both stored by `VarBayesSindy`. |
 | `heldout` | `(601, 2)` | Clean reference from initial state `(7, 3)`. The training simulation starts at `(10, 5)`. |
 
 At the training initial state, the true LV derivative is `[-5, 5]` and the feature row is `[1, 10, 5, 100, 50, 25]`. The true prey equation uses `x0 - 0.3*x0*x1`, so the row gives `10 - 0.3*50 = -5`. The fitted design row is evaluated at the measured and smoothed state.
@@ -58,7 +58,7 @@ flowchart TD
     E -->|"Fitted model"| B
 ```
 
-In the Python examples below, import the module with `from sindy_vi.examples import ex_LV as ex`, replacing `ex_LV` with the filename stem. For the CLI examples, prefix the command fragment with `python -m sindy_vi.examples.` and append `--steps 5 --no-show-posterior-trajectories`. For instance, `python -m sindy_vi.examples.ex_LV --guide horseshoe --steps 5 --no-show-posterior-trajectories` calls that module's `main()`. All six `run()` functions return `(model, metrics, times, observed, heldout)`.
+In the Python examples below, import the module with `from varbayes_sindy.examples import ex_LV as ex`, replacing `ex_LV` with the filename stem. For the CLI examples, prefix the command fragment with `python -m varbayes_sindy.examples.` and append `--steps 5 --no-show-posterior-trajectories`. For instance, `python -m varbayes_sindy.examples.ex_LV --guide horseshoe --steps 5 --no-show-posterior-trajectories` calls that module's `main()`. All six `run()` functions return `(model, metrics, times, observed, heldout)`.
 
 | Script | `rhs(t, state)` example and library | `run()` example | `main()` command fragment |
 |---|---|---|---|
@@ -89,8 +89,8 @@ Run this setup to create the shared objects used throughout the examples.
 ```python
 import numpy as np
 import pysindy as ps
-from sindy_vi.examples import ex_LV
-from sindy_vi.examples.example_utils import (
+from varbayes_sindy.examples import ex_LV
+from varbayes_sindy.examples.example_utils import (
     ExperimentData, fit_experiment, prepare_experiment, resolved_settings,
     show_example_plots, simulate_trajectory,
 )
@@ -139,11 +139,11 @@ flowchart TD
 
 ## Optimizer, priors and guides
 
-### `sbr_vi.py`
+### `estimator.py`
 
 ```mermaid
 flowchart TD
-    A["Feature matrix Θ and derivative targets"] --> V["SBR_VI.fit · validate and initialize"]
+    A["Feature matrix Θ and derivative targets"] --> V["VarBayesSindy.fit · validate and initialize"]
     V --> N["numerics.py · scale feature columns"]
     N --> B{"Inference backend"}
     P["priors.py · prior family and hyperparameters"] --> B
@@ -157,12 +157,12 @@ flowchart TD
 
 ```python
 import numpy as np
-from sindy_vi import SBR_VI
+from varbayes_sindy import VarBayesSindy
 
 s = np.linspace(-1.0, 1.0, 41)
 theta = np.column_stack((np.ones_like(s), s))
 rates = (1.0 - 0.5 * s)[:, None]
-opt = SBR_VI(
+opt = VarBayesSindy(
     collapsed_vi=True, sigma_floor=0.02, num_steps=20,
     vi_kwargs={"num_samples": 30}, random_state=11,
 )
@@ -174,7 +174,7 @@ assert draws["sigma"].shape == (8,)
 
 | Symbol | Role and worked example |
 |---|---|
-| `SBR_VI` / `__init__()` | Creates the PySINDy-compatible optimizer. The snippet supplies a two-feature design directly. A PySINDy model can instead construct this design from states and a feature library. |
+| `VarBayesSindy` / `__init__()` | Creates the PySINDy-compatible optimizer. The snippet supplies a two-feature design directly. A PySINDy model can instead construct this design from states and a feature library. |
 | `set_params()` | `opt.set_params(threshold=0.05)` updates the setting and returns the estimator. Fit again to apply a new threshold to its fitted coefficients. |
 | `_validate()` | Called by `fit()`. A setting such as `sigma_floor=-0.01` raises a configuration error before training. |
 | `fit()` | `opt.fit(theta, rates)` triggers scaling, fitting and posterior storage. `theta` is samples × features. `rates` is samples × derivative equations or a 1D vector for one equation. |
@@ -203,8 +203,8 @@ flowchart TD
 ```
 
 ```python
-from sindy_vi.collapsed_vi import CollapsedVI
-from sindy_vi.priors import StudentTPrior
+from varbayes_sindy.collapsed_vi import CollapsedVI
+from varbayes_sindy.priors import StudentTPrior
 
 rng = np.random.default_rng(11)
 backend = CollapsedVI(
@@ -216,7 +216,7 @@ samples, conditional_means = backend.sample(8, rng)
 assert samples["beta"].shape == conditional_means.shape == (8, 1, 2)
 ```
 
-Here `theta` and `rates` are from the `SBR_VI` snippet. Normally the optimizer passes a normalized design and its physical feature scales. The direct example uses unit scales.
+Here `theta` and `rates` are from the `VarBayesSindy` snippet. Normally the optimizer passes a normalized design and its physical feature scales. The direct example uses unit scales.
 
 | Symbol | Example of data entering and leaving |
 |---|---|
@@ -237,7 +237,7 @@ Here `theta` and `rates` are from the `SBR_VI` snippet. Normally the optimizer p
 ```mermaid
 flowchart TD
     A["Prior configuration"] --> B["priors.py · distributions for coefficients and scales"]
-    B -->|"Prior sample sites"| M["sbr_vi.py · Gaussian derivative model"]
+    B -->|"Prior sample sites"| M["estimator.py · Gaussian derivative model"]
     A -->|"Scale-mixture hyperparameters"| K["collapsed_vi.py · marginalize coefficients"]
     C["Guide configuration"] --> D["guides.py · automatic or custom approximation"]
     D -->|"Learned draws at matching sites"| E["Pyro SVI"]
@@ -250,8 +250,8 @@ This snippet checks the coefficient shape of a prior and its matching custom gui
 ```python
 import pyro
 import torch
-from sindy_vi.priors import HorseshoePrior
-from sindy_vi.guides import HorseshoeGuide
+from varbayes_sindy.priors import HorseshoePrior
+from varbayes_sindy.guides import HorseshoeGuide
 
 prior = HorseshoePrior(2, 6, sparsity_coef_tau0=0.01)
 prior_trace = pyro.poutine.trace(prior).get_trace()
@@ -319,7 +319,7 @@ flowchart TD
 ```
 
 ```python
-from sindy_vi.prediction import integrate_coefficient_draws, forecast_summary
+from varbayes_sindy.prediction import integrate_coefficient_draws, forecast_summary
 
 posterior = model.optimizer.sample_posterior(8, random_state=42)
 paths, failures = integrate_coefficient_draws(
@@ -408,7 +408,7 @@ flowchart TD
     Z -->|"One metrics dictionary per run"| R
 ```
 
-To exercise `main()`, run `python -m sindy_vi.benchmarks.benchmark --system lv --seeds 11 --steps 5 --draws 20 --collapsed-vi`. It emits three case records for that seed. Omitting `--system` runs both systems. Smoothing is pinned to zero for the three controls.
+To exercise `main()`, run `python -m varbayes_sindy.benchmarks.benchmark --system lv --seeds 11 --steps 5 --draws 20 --collapsed-vi`. It emits three case records for that seed. Omitting `--system` runs both systems. Smoothing is pinned to zero for the three controls.
 
 ### `benchmarks/sweep.py`
 
@@ -422,8 +422,8 @@ flowchart TD
     E -->|"Settings and metrics"| J["One JSON file per case"]
 ```
 
-- Call `default_table()` with `python -m sindy_vi.benchmarks.sweep --defaults`. It reads the CLI defaults for the installed example modules.
-- Call `main()` with `python -m sindy_vi.benchmarks.sweep --system LV --families Horseshoe --guides custom --noise 0.05 --windows 0 11 --seeds 11 --steps 5 --draws 20 --output-dir results/runs/sweep-demo`. Two JSON files cover the two smoothing windows. `--defaults` prints the table and exits.
+- Call `default_table()` with `python -m varbayes_sindy.benchmarks.sweep --defaults`. It reads the CLI defaults for the installed example modules.
+- Call `main()` with `python -m varbayes_sindy.benchmarks.sweep --system LV --families Horseshoe --guides custom --noise 0.05 --windows 0 11 --seeds 11 --steps 5 --draws 20 --output-dir results/runs/sweep-demo`. Two JSON files cover the two smoothing windows. `--defaults` prints the table and exits.
 
 ### `benchmarks/calibration.py`
 
@@ -447,7 +447,7 @@ flowchart TD
 | `calibration_data.competitor()` | For the correlated trajectory design, appends `x0 + 0.001*x0^2` to both the training and held-out libraries. At a state with `x0=10`, the extra feature is `10.1`. |
 | `run_case()` | `run_case("regression", "collapsed", 11, 101, None, "fixed-design", "complete", args)`, with `args` supplied by the CLI, adds coefficient ranks, coverage indicators, input hashes and held-out rate error. |
 | `summarize()` | `summarize([row])` accepts one or more `run_case()` records. With several inference seeds on the same dataset it first averages within that dataset, then averages across datasets, treating true active and inactive terms separately. |
-| `main()` | `python -m sindy_vi.benchmarks.calibration --mode trajectory --methods raw smoothed weak --data-seeds 11 --inference-seeds 101 --samples 61 --steps 5 --draws 20 --output results/runs/calibration-demo.json` exercises both inference backends on the three data treatments. |
+| `main()` | `python -m varbayes_sindy.benchmarks.calibration --mode trajectory --methods raw smoothed weak --data-seeds 11 --inference-seeds 101 --samples 61 --steps 5 --draws 20 --output results/runs/calibration-demo.json` exercises both inference backends on the three data treatments. |
 
 In `sbc` mode the coefficient ranks compare fitted draws with truth sampled from the model. In `regression` and `trajectory` modes the retained truth allows coverage and held-out prediction checks for the fixed system.
 
@@ -468,7 +468,7 @@ flowchart TD
 | `compare_wide()` | `compare_wide(8, 64, 2, 100., args)` compares coefficient mean and variance differences for a shared simulated wide design. |
 | `compare_wide.observation_space()` | For eight rows and 64 features, uses an eight-by-eight observation-space Cholesky solve for each target. Its outputs are coefficient means and diagonal variances of shape `(2, 64)`. |
 | `compare_wide.singular_space()` | On the same input, calls `CollapsedVI._conditional_moments()` and reconstructs its marginal variances from the second moments and means. |
-| `main()` | `python -m sindy_vi.benchmarks.scaling --n 8 100 --p 2 64 --k 2 --conditions 5 --steps 10 --output results/runs/scaling-demo.json` exercises both design shapes. The small step budget is for checking the interface. |
+| `main()` | `python -m varbayes_sindy.benchmarks.scaling --n 8 100 --p 2 64 --k 2 --conditions 5 --steps 10 --output results/runs/scaling-demo.json` exercises both design shapes. The small step budget is for checking the interface. |
 
 ### `benchmarks/lorenz_vi_mcmc_benchmark.py`
 
@@ -488,7 +488,7 @@ flowchart TD
 The fit compares algorithms using the same regression arrays. The four data cases keep clean inputs, add noise to features only, estimate derivatives from noisy observations only, or do both. The log-scale sampler uses the production marginal likelihood and restores Gaussian coefficient draws afterward.
 
 ```python
-from sindy_vi.benchmarks import lorenz_vi_mcmc_benchmark as lbench
+from varbayes_sindy.benchmarks import lorenz_vi_mcmc_benchmark as lbench
 
 pair = lbench.make_regression_data(window=11, case="both", seed=11)
 vi_rows = lbench.fit_vi(
@@ -521,7 +521,7 @@ The adapter examples below use `design = np.asarray(pair.library.transform(pair.
 | `fit_mcmc()` | `lbench.fit_mcmc(m, np.ones(10), pair, warmup=16, draws=16, rollout_draws=0)` runs four chains, scores the combined posterior and reports convergence diagnostics. |
 | `fit_mcmc.finite()` | Converts NumPy scalar diagnostics into JSON numbers, or `None` if nonfinite. For example, `np.inf` becomes JSON `null`. |
 | `compare_case()` | `lbench.compare_case(0, "clean", 11, steps=5, draws=20, warmup=16, hmc_draws=16, refine=False, rollout_draws=0)` fits all four arms and returns their scores, intervals, diagnostic records and matched input hashes. |
-| `main()` | `python -m sindy_vi.benchmarks.lorenz_vi_mcmc_benchmark --case clean --seed 11 --steps 5 --draws 20 --hmc-warmup 16 --hmc-draws 16 --no-refine --rollout-draws 0 --output-dir results/runs/lorenz-demo` runs the equivalent small comparison and writes one JSON file. |
+| `main()` | `python -m varbayes_sindy.benchmarks.lorenz_vi_mcmc_benchmark --case clean --seed 11 --steps 5 --draws 20 --hmc-warmup 16 --hmc-draws 16 --no-refine --rollout-draws 0 --output-dir results/runs/lorenz-demo` runs the equivalent small comparison and writes one JSON file. |
 
 Small-chain examples show the interfaces. Use the saved chain diagnostics and an adequate sampling budget when making a posterior comparison.
 
@@ -610,9 +610,9 @@ The notebook's cells call `run(seed=987, steps=2000, noise=0., exact_derivatives
 
 | Script | Data flow and example |
 |---|---|
-| `sindy_vi/__init__.py` | Re-exports `SBR_VI` from `sbr_vi.py`. For example, `from sindy_vi import SBR_VI` gives the same class used by `fit_experiment()`. |
-| `sindy_vi/examples/__init__.py` | Defines the examples package namespace. For example, `from sindy_vi.examples import ex_LV` loads the system module, whose `run()` creates the data and fits the model. |
-| `sindy_vi/benchmarks/__init__.py` | Defines the benchmark namespace. For example, `python -m sindy_vi.benchmarks.sweep --defaults` runs the defaults-table entry point. |
+| `varbayes_sindy/__init__.py` | Re-exports `VarBayesSindy` from `estimator.py`. For example, `from varbayes_sindy import VarBayesSindy` gives the same class used by `fit_experiment()`. |
+| `varbayes_sindy/examples/__init__.py` | Defines the examples package namespace. For example, `from varbayes_sindy.examples import ex_LV` loads the system module, whose `run()` creates the data and fits the model. |
+| `varbayes_sindy/benchmarks/__init__.py` | Defines the benchmark namespace. For example, `python -m varbayes_sindy.benchmarks.sweep --defaults` runs the defaults-table entry point. |
 | `run_lv.py` | Top-level IDE example supplied with the release. Its keyword arguments feed `ex_LV.run()`. It receives the fitted model, metrics and arrays, then prints the model. |
 
-In this guide, `examples/` and `benchmarks/` refer to subfolders of `sindy_vi/`. The reference covers all 30 Python scripts in the release, including the three test files and the IDE example. Short worked examples for internal methods show their input and output in context. Public entry points are the best place to start when adapting the code to another system.
+In this guide, `examples/` and `benchmarks/` refer to subfolders of `varbayes_sindy/`. The reference covers all 29 Python scripts in the release, including the three test files and the IDE example. Short worked examples for internal methods show their input and output in context. Public entry points are the best place to start when adapting the code to another system.

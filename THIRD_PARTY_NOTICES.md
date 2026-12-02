@@ -2,9 +2,9 @@
 
 ## PySINDy 2.0.0
 
-SINDy VI uses PySINDy for the optimizer interface, feature libraries,
+VarBayes-Sindy uses PySINDy for the optimizer interface, feature libraries,
 differentiation, and sequentially thresholded least squares. The
-regularized-horseshoe implementation in `sindy_vi/priors.py` closely follows
+regularized-horseshoe implementation in `varbayes_sindy/priors.py` closely follows
 the structure of `_sample_reg_horseshoe()` and the scale hierarchy in
 PySINDy's `SBR` optimizer. The original PySINDy copyright and MIT notice
 is reproduced in full in this repository.

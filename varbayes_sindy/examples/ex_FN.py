@@ -1,7 +1,7 @@
-"""Recover Lotka–Volterra equations from a synthetic predator–prey trajectory.
+"""Identify the constant-current FitzHugh–Nagumo dynamics.
 
-Fit a quadratic candidate library on one initial condition, then check the
-learned dynamics on a separate clean trajectory.
+Fit a cubic library for the fast voltage and slow recovery variables.
+The held-out diagnostics track peak timing and the slow nullcline.
 """
 
 import argparse
@@ -10,55 +10,69 @@ import json
 import numpy as np
 import pysindy as ps
 
-from sindy_vi.examples.example_utils import (fit_experiment, prepare_experiment, resolved_settings,
+from varbayes_sindy.examples.example_utils import (fit_experiment, prepare_experiment, resolved_settings,
                                              show_example_plots, simulate_trajectory)
-from sindy_vi.utils import example_diagnostics
+from varbayes_sindy.utils import example_diagnostics
 
 
-DEFAULT_STEPS = 2000
+DEFAULT_STEPS = 5000
 DEFAULT_PROGRESS_EVERY = 500
 COLLAPSED_VI = False
-DEFAULT_FAMILY = "Horseshoe"
-DEFAULT_NOISE = .05
-SMOOTHING_WINDOW = 11  # Zero disables smoothing.
+DEFAULT_FAMILY = "StudentT"
+DEFAULT_NOISE = 0.01
 SHOW_DIAGNOSTICS = False
 SHOW_COEFFICIENT_DISTRIBUTIONS = False
 SHOW_POSTERIOR_TRAJECTORIES = True
-SHOW_THRESHOLDED_TRAJECTORY = False
-FORECAST_END = 45
-SIMULATION_END = 30.
-NUM_TIME_POINTS = 601
-INITIAL_STATE = (10., 5.)
-HELDOUT_STATE = (7., 3.)
+SHOW_THRESHOLDED_TRAJECTORY = True
+FORECAST_END = None  # None uses the scoring grid endpoint.
+APPLIED_CURRENT = .5
+RECOVERY_OFFSET = .7
+RECOVERY_FEEDBACK = .8
+RECOVERY_RATE = .08
+COEFFICIENT_THRESHOLD = .025
+SIMULATION_END = 120.
+NUM_TIME_POINTS = 1201
+INITIAL_STATE = (-1., 1.)
+HELDOUT_STATE = (.5, .3)
+# Match true coefficients to the feature names used for scoring.
 TRUE_COEFFICIENTS = (
-    {"x0": 1., "x0 x1": -.3},
-    {"x1": -1., "x0 x1": .2},
+    {"1": APPLIED_CURRENT, "x0": 1., "x1": -1., "x0^3": -1. / 3.},
+    {"1": RECOVERY_RATE * RECOVERY_OFFSET, "x0": RECOVERY_RATE,
+     "x1": -RECOVERY_RATE * RECOVERY_FEEDBACK},
 )
-GUIDE_FAMILIES = {
-    "student-t": "StudentT",
-    "laplace": "Laplace",
-    "horseshoe": "Horseshoe",
-    "spike-slab": "SpikeSlab",
-}
 
 
 def rhs(t, state):
-    """Return the simulator's time derivatives for the prey and predator states."""
-    prey, predator = state
-    return np.array([prey - .3 * prey * predator, .2 * prey * predator - predator])
+    """Evaluate the constant-current FitzHugh–Nagumo equations.
+
+    Parameters
+    ----------
+    t : float
+        Time supplied by the ODE solver. The current is constant.
+    state : array-like, shape (2,)
+        Dimensionless voltage and recovery variables.
+
+    Returns
+    -------
+    ndarray, shape (2,)
+        Voltage and recovery derivatives.
+    """
+    voltage, recovery = state
+    dv = voltage - voltage**3 / 3. - recovery + APPLIED_CURRENT
+    dw = RECOVERY_RATE * (voltage + RECOVERY_OFFSET - RECOVERY_FEEDBACK * recovery)
+    return np.array([dv, dw])
 
 
 def run(seed=987, steps=None, noise=DEFAULT_NOISE, exact_derivatives=False, *,
-        posterior_reference=False, coefficient_start=0., guide="auto",
-        smoothing_window=SMOOTHING_WINDOW, collapsed_vi=COLLAPSED_VI,
+        collapsed_vi=COLLAPSED_VI,
         progress_every=DEFAULT_PROGRESS_EVERY,
         show_diagnostics=SHOW_DIAGNOSTICS,
         show_coefficient_distributions=SHOW_COEFFICIENT_DISTRIBUTIONS,
         show_posterior_trajectories=SHOW_POSTERIOR_TRAJECTORIES,
         forecast_end=FORECAST_END,
         show_thresholded_trajectory=SHOW_THRESHOLDED_TRAJECTORY, data_seed=None, inference_seed=None,
-        optimizer_options=None, diagnostic_draws=0):
-    """Fit a synthetic predator–prey system and evaluate a separate trajectory.
+        optimizer_options=None, diagnostic_draws=0, smoothing_window=0):
+    """Fit the voltage and recovery equations of the FitzHugh–Nagumo model.
 
     Parameters
     ----------
@@ -72,29 +86,18 @@ def run(seed=987, steps=None, noise=DEFAULT_NOISE, exact_derivatives=False, *,
     exact_derivatives : bool, default=False
         Evaluate the true right-hand side on clean states. Requires both
         noise and smoothing_window to be zero.
-    smoothing_window : int, default=11
+    smoothing_window : int, default=0
         Savitzky–Golay window length in samples. Use zero for raw states
         or an odd integer from five to the number of training samples.
         The feature and finite-difference calculations use the same states.
     collapsed_vi : bool, default=False
         Fit latent scales with coefficients marginalized, then sample the
         coefficients conditional on those scales.
-    posterior_reference : bool, default=False
-        Compare marginal intervals with the independent importance-sampling
-        calculation. Requires diagnostics, a Student-t prior, and the
-        reference routine's regression conditions.
-    coefficient_start : float, default=0.0
-        Common initial coefficient location in physical units for standard VI.
-    guide : str, default="auto"
-        With standard VI, "auto" pairs a Student-t prior with a multivariate
-        normal guide. Named families use their matching custom guides.
-        With collapsed VI, this option selects the prior and "auto" means
-        Student-t. The CLI defaults to horseshoe.
     data_seed, inference_seed : int or None, optional
         Seeds for synthetic measurements and inference, respectively.
         Each falls back to seed when omitted.
     optimizer_options : dict or None, optional
-        Override SBR_VI settings. Nested vi_kwargs overrides merge by key.
+        Override VarBayesSindy settings. Nested vi_kwargs overrides merge by key.
     show_diagnostics : bool, default=False
         Return fit settings, held-out scores, posterior summaries, and the
         sequentially thresholded least-squares (STLSQ) baseline.
@@ -128,62 +131,40 @@ def run(seed=987, steps=None, noise=DEFAULT_NOISE, exact_derivatives=False, *,
 
     Notes
     -----
-    The quadratic library includes the bilinear prey–predator interaction.
-    The default forecast extends to time 45, while held-out scores use
-    the original grid ending at time 30.
+    The constant feature represents the applied current and recovery
+    offset. The 0.025 point-estimate cutoff is chosen to retain small
+    coefficients in the slow recovery equation.
     """
-    if not np.isfinite(coefficient_start):
-        raise ValueError("coefficient_start must be finite")
-    if exact_derivatives and smoothing_window != 0:
-        raise ValueError("exact_derivatives requires smoothing_window=0")
+    if not np.isfinite(noise) or noise < 0:
+        raise ValueError("noise must be finite and nonnegative")
     if exact_derivatives and noise != 0:
         raise ValueError("Use --noise 0 with --exact-derivatives to isolate inference")
-    if guide != "auto" and guide not in GUIDE_FAMILIES:
-        raise ValueError(f"Choose auto or one of {tuple(GUIDE_FAMILIES)}")
-    if collapsed_vi and guide == "spike-slab":
-        raise ValueError("Collapsed VI requires the auto, student-t, horseshoe, or laplace option")
-    if posterior_reference and not show_diagnostics:
-        raise ValueError("posterior_reference requires show_diagnostics=True")
-    if posterior_reference and guide not in {"auto", "student-t"}:
-        raise ValueError("The importance-sampling reference requires the Student-t prior")
     steps = DEFAULT_STEPS if steps is None else steps
     times = np.linspace(0, SIMULATION_END, NUM_TIME_POINTS)
     data_seed = seed if data_seed is None else data_seed
     inference_seed = seed if inference_seed is None else inference_seed
     data = prepare_experiment(rhs, INITIAL_STATE, HELDOUT_STATE, times, noise, data_seed,
-                              exact_derivatives, smoothing_window, 2)
+                              exact_derivatives, smoothing_window, 6 if noise == 0 else 2)
     observed, heldout, derivatives = data.observed, data.heldout, data.derivatives
-    library = ps.PolynomialLibrary(degree=2, include_bias=True)
-    initial_guess = (None if coefficient_start == 0 else np.full(
-        (observed.shape[1], library.fit(data.training).n_output_features_), coefficient_start))
-    if collapsed_vi:
-        family = GUIDE_FAMILIES.get(guide, "StudentT")
-        inference = dict(prior_type=family + "Prior", num_steps=steps, learning_rate=.02)
-    elif guide == "auto":
-        inference = dict(
-            prior_type="StudentTPrior", guide_type="AutoMultivariateNormal",
-            warm_up=True, continue_after_warm=False, warm_steps=steps,
-            learning_rate_warm=.02, guide_kwargs={"init_scale": .02},
-        )
-    else:
-        family = GUIDE_FAMILIES[guide]
-        inference = dict(
-            prior_type=family + "Prior", custom_guide=family + "Guide",
-            warm_up=False, num_steps=steps, learning_rate=.02,
-        )
+    derivative_rms = np.sqrt(np.mean(derivatives ** 2))
+    library = ps.PolynomialLibrary(degree=3, include_bias=True)
     options = dict(
         collapsed_vi=collapsed_vi,
-        whiten_features=True, sigma_floor=.005, threshold=.1,
-        random_state=inference_seed, unbias=False, initial_guess=initial_guess,
-        vi_kwargs={"num_samples": 1000, "num_particles": 8 if collapsed_vi else 2,
+        prior_type=DEFAULT_FAMILY + "Prior", custom_guide=DEFAULT_FAMILY + "Guide",
+        warm_up=False, num_steps=steps, learning_rate=.02,
+        whiten_features=True, scale_qr_by_targets=True,
+        sigma_floor=1e-4 * derivative_rms,
+        threshold=COEFFICIENT_THRESHOLD, random_state=inference_seed,
+        unbias=False,
+        custom_guide_kwargs={"init_scale": .001},
+        vi_kwargs={"num_samples": 500, "num_particles": 8 if collapsed_vi else 2,
                    "lr_decay": .999 if collapsed_vi else .9985,
                    "progress_every": progress_every},
-        **inference,
     )
     model = fit_experiment(data, times, library, options, optimizer_options)
 
     plot_metrics = show_example_plots(
-        model, times, HELDOUT_STATE, heldout, ("Prey", "Predator"),
+        model, times, HELDOUT_STATE, heldout, ("Voltage", "Recovery"),
         show_coefficient_distributions=show_coefficient_distributions,
         show_posterior_trajectories=show_posterior_trajectories,
         progress_every=progress_every, forecast_end=forecast_end, rhs=rhs,
@@ -199,13 +180,11 @@ def run(seed=987, steps=None, noise=DEFAULT_NOISE, exact_derivatives=False, *,
                 "smoothing_span": (max(0, smoothing_window - 1) * float(times[1] - times[0])),
                 "difference_order": None if exact_derivatives else data.differentiate.order,
                 "scoring_end": float(times[-1]), "forecast_end": forecast_end or float(times[-1]),
-                "system": "lv", "seed": seed, "steps": steps, "noise": noise,
+                "system": "fn", "applied_current": APPLIED_CURRENT, "seed": seed, "steps": steps, "noise": noise,
                 "exact_derivatives": exact_derivatives,
-                "coefficient_start": float(coefficient_start),
             },
             rhs=rhs, times=times, heldout=heldout, coefficients_by_term=TRUE_COEFFICIENTS,
             plot_metrics=plot_metrics,
-            posterior_reference=posterior_reference,
         )
     return model, metrics, times, observed, heldout
 
@@ -218,6 +197,8 @@ def main():
     parser.add_argument("--inference-seed", type=int,
                         help="variational fit seed (defaults to --seed)")
     parser.add_argument("--diagnostic-draws", type=int, default=0, help="cap the forecast subset (0 uses all draws for plots). Combine with --show-diagnostics to report forecasts without figures")
+    parser.add_argument("--smoothing-window", type=int, default=0,
+                        help="Savitzky-Golay window in samples (0 disables smoothing, default: %(default)s)")
     parser.add_argument("--seed", type=int, default=987,
                         help="fallback for the measurement noise and inference seeds (default: %(default)s)")
     parser.add_argument("--steps", type=int, help=f"optimization steps (default: {DEFAULT_STEPS})")
@@ -229,16 +210,8 @@ def main():
                         help="posterior forecast end time (default: %(default)s, None uses the scoring endpoint)")
     parser.add_argument("--noise", type=float, default=DEFAULT_NOISE,
                         help="Gaussian state measurement noise SD (default: %(default)s)")
-    parser.add_argument("--smoothing-window", type=int, default=SMOOTHING_WINDOW, metavar="N",
-                        help="Savitzky-Golay window in samples (0 disables smoothing, default: %(default)s)")
     parser.add_argument("--exact-derivatives", action="store_true",
                         help="use the simulator's rates (requires --noise 0 and --smoothing-window 0)")
-    parser.add_argument("--guide", choices=("auto", *GUIDE_FAMILIES), default=DEFAULT_FAMILY.lower(),
-                        help="match the prior and guide in standard VI or select the prior in collapsed VI (default: %(default)s)")
-    parser.add_argument("--posterior-reference", action="store_true",
-                        help="compare intervals against the Student-t reference (requires --guide auto or student-t and --show-diagnostics)")
-    parser.add_argument("--coefficient-start", type=float, default=0.,
-                        help="initial mean for every coefficient in physical units (default: 0)")
     parser.add_argument("--show-diagnostics", action=argparse.BooleanOptionalAction,
                         default=SHOW_DIAGNOSTICS,
                         help="print the full JSON diagnostics report (default: %(default)s)")
@@ -254,16 +227,12 @@ def main():
     args = parser.parse_args()
     if args.diagnostic_draws < 0:
         parser.error("--diagnostic-draws must be nonnegative")
-    if args.exact_derivatives and (args.noise != 0 or args.smoothing_window != 0):
-        parser.error("--exact-derivatives requires --noise 0 and --smoothing-window 0")
     if args.progress_every < 0:
         parser.error("--progress-every must be nonnegative")
-    if args.collapsed_vi and args.guide == "spike-slab":
-        parser.error("--collapsed-vi supports --guide auto, student-t, horseshoe, or laplace")
-    if args.posterior_reference and not args.show_diagnostics:
-        parser.error("--posterior-reference requires --show-diagnostics")
-    if args.posterior_reference and args.guide not in {"auto", "student-t"}:
-        parser.error("--posterior-reference requires --guide auto or student-t")
+    if not np.isfinite(args.noise) or args.noise < 0:
+        parser.error("--noise must be finite and nonnegative")
+    if args.exact_derivatives and args.noise != 0:
+        parser.error("--exact-derivatives requires --noise 0")
     model, metrics, *_ = run(**vars(args))
     model.print()
     if metrics:

@@ -1,6 +1,6 @@
 # Version 1.0.0
 
-- Package the optimizer, all six original examples, the LV notebook and the benchmark runners. Python examples now import through `sindy_vi`.
+- Package the optimizer, all six original examples, the LV notebook and the benchmark runners. The Python package is `varbayes_sindy` and exports the `VarBayesSindy` optimizer.
 - Replace the collapsed precision normal equations with a prior-scaled singular-value solve. Share the conditional and scale density with the Lorenz HMC runner.
 - Preserve constant and near-constant features, initialize automatic guides in both coordinate systems and retain initial guesses under scikit-learn cloning.
 - Add a projected standard-VI likelihood, precision selection and fixed relative equation residual scales. Use analytic means for the symmetric custom guides and bounded intermediate storage for posterior draws.

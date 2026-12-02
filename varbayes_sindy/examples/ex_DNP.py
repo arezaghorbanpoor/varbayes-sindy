@@ -10,9 +10,9 @@ import json
 import numpy as np
 import pysindy as ps
 
-from sindy_vi.examples.example_utils import (fit_experiment, prepare_experiment, resolved_settings,
+from varbayes_sindy.examples.example_utils import (fit_experiment, prepare_experiment, resolved_settings,
                                              show_example_plots, simulate_trajectory)
-from sindy_vi.utils import example_diagnostics
+from varbayes_sindy.utils import example_diagnostics
 
 
 DEFAULT_STEPS = 5000
@@ -94,7 +94,7 @@ def run(seed=987, steps=None, noise=DEFAULT_NOISE, exact_derivatives=False, *,
         Seeds for synthetic measurements and inference, respectively.
         Each falls back to seed when omitted.
     optimizer_options : dict or None, optional
-        Override SBR_VI settings. Nested vi_kwargs overrides merge by key.
+        Override VarBayesSindy settings. Nested vi_kwargs overrides merge by key.
     show_diagnostics : bool, default=False
         Return fit settings, held-out scores, posterior summaries, and the
         sequentially thresholded least-squares (STLSQ) baseline.
